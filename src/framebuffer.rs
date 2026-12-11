@@ -1,6 +1,9 @@
 //! Framebuffer descriptor and safe pixel access for caller-owned buffers.
 
 /// Pixel format reported by GOP/DRM.
+///
+/// `Rgb` and `Bgr` name the byte order in memory for 4-byte pixels. The
+/// reserved fourth byte is zero.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PixelFormat {
@@ -9,6 +12,23 @@ pub enum PixelFormat {
     Bgr = 1,
     BitMask = 2,
     Unknown = 3,
+}
+
+impl PixelFormat {
+    /// Packs 8-bit channels into a little-endian 32-bit pixel word.
+    ///
+    /// `Rgb` produces the byte sequence `R, G, B, 0`; `Bgr` produces
+    /// `B, G, R, 0`. Mask and unknown formats return `None`.
+    pub const fn pack_rgb(self, red: u8, green: u8, blue: u8) -> Option<u32> {
+        let red = red as u32;
+        let green = green as u32;
+        let blue = blue as u32;
+        match self {
+            Self::Rgb => Some(red | (green << 8) | (blue << 16)),
+            Self::Bgr => Some(blue | (green << 8) | (red << 16)),
+            Self::BitMask | Self::Unknown => None,
+        }
+    }
 }
 
 /// Graphics errors.
@@ -161,5 +181,19 @@ mod tests {
             f.put_pixel(&mut buf, 0, 0, 0),
             Err(GfxError::UnsupportedFormat)
         );
+    }
+
+    #[test]
+    fn packs_rgb_and_bgr_words() {
+        assert_eq!(
+            PixelFormat::Rgb.pack_rgb(0x12, 0x34, 0x56),
+            Some(0x0056_3412)
+        );
+        assert_eq!(
+            PixelFormat::Bgr.pack_rgb(0x12, 0x34, 0x56),
+            Some(0x0012_3456)
+        );
+        assert_eq!(PixelFormat::BitMask.pack_rgb(1, 2, 3), None);
+        assert_eq!(PixelFormat::Unknown.pack_rgb(1, 2, 3), None);
     }
 }

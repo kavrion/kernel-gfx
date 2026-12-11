@@ -1,8 +1,9 @@
 # kernel-gfx — documentación
 
 Esta carpeta documenta `kernel-gfx`, el crate de primitivas gráficas puras del
-kernel: framebuffer lineal, rectángulos, damage tracking, tipos de DRM/KMS,
-eventos de entrada y compositor software. El índice no repite el diseño de
+kernel: framebuffer lineal, rectángulos, damage tracking, uAPI DRM/KMS mínima
+con dispositivo mock, eventos de entrada, compositor software y renderizador de
+texto (fuente 8x16, grid ANSI y blitting sobre framebuffer). El índice no repite el diseño de
 `tecnica.md` ni el árbol de `estructura.md`; ayuda a localizar el módulo, la
 sección y la prueba de cada cambio.
 
@@ -11,7 +12,7 @@ sección y la prueba de cada cambio.
 `docs/` separa tres responsabilidades:
 
 - `tecnica.md`: modelo de datos, framebuffer, damage, DRM, entrada, compositor,
-  rendimiento y limitaciones.
+  renderizador de texto, rendimiento y limitaciones.
 - `estructura.md`: organización de `src/`, mapa de módulos, dónde añadir código
   y qué no debe entrar.
 - `README.md` (este archivo): portal de navegación y mapa por tareas.
@@ -21,21 +22,25 @@ Rutas de lectura recomendadas:
 | Perfil | Orden |
 |---|---|
 | Consumir la API desde `kernel` | `../README.md` → `tecnica.md` §3-§8 → módulo concreto |
-| Añadir una primitiva | `estructura.md` «Un primitivo gráfico nuevo» → `tecnica.md` §4-§5 |
+| Implementar la consola GOP | `tecnica.md` §9 → `../src/text.rs` y `../src/fb_surface.rs` |
+| Cambiar la fuente | `tecnica.md` §9.1 → `../src/font.rs` → `NOTICE` |
+| Añadir una primitiva | `estructura.md` «Un primitivo gráfico nuevo» → `tecnica.md` §4-§9 |
 | Implementar un backend DRM | `estructura.md` «Un driver» → `tecnica.md` §6 |
+| Usar el mock de dumb scanout | `tecnica.md` §6.4 → `../src/drm/mock.rs` |
+| Integrar `/dev/dri/card0` | `tecnica.md` §6.5 → `../README.md` |
 | Añadir una feature del compositor | `estructura.md` «Una feature del compositor» → `tecnica.md` §8 |
-| Revisar límites | `tecnica.md` §11 → `estructura.md` «Qué no debe entrar» |
+| Revisar límites | `tecnica.md` §12 → `estructura.md` «Qué no debe entrar» |
 
 Convenciones: documentación en español; identificadores y comentarios técnicos
-en inglés; sin `unsafe` por disciplina; sin crates externos ni dependencias del
-workspace.
+en inglés; sin `unsafe` (`#![forbid(unsafe_code)]`); sin crates externos ni
+dependencias del workspace.
 
 ## Inventario de documentos
 
 | Documento | Propósito | Contenido | Cuándo usarlo | Secciones clave |
 |---|---|---|---|---|
-| [`../README.md`](../README.md) | Resumen del crate | Propósito, módulos, estado, límites y comandos | Primera consulta o para ver la API exportada | Módulos, Estado, Build y tests |
-| [`tecnica.md`](tecnica.md) | Diseño técnico | Modelo, framebuffer/rectángulos, damage, DRM/KMS, entrada, compositor, rendimiento, tests y límites | Antes de implementar o revisar una primitiva | §3 Modelo, §4 Framebuffer y rectángulos, §5 Damage, §6 DRM/KMS, §7 Entrada, §8 Compositor, §9 Rendimiento, §10 Testing, §11 Limitaciones |
+| [`../README.md`](../README.md) | Resumen del crate | Propósito, módulos, API, estado, límites y comandos | Primera consulta o para ver la API exportada | Módulos, Uso rápido, Límites, Estado, Build y tests |
+| [`tecnica.md`](tecnica.md) | Diseño técnico | Modelo, framebuffer/rectángulos, damage, DRM/KMS, entrada, compositor, texto/ANSI, rendimiento, tests y límites | Antes de implementar o revisar una primitiva | §3 Modelo, §4 Framebuffer, §5 Damage, §6 DRM, §7 Entrada, §8 Compositor, §9 Texto, §10 Rendimiento, §11 Testing, §12 Límites |
 | [`estructura.md`](estructura.md) | Organización del crate | Árbol, responsabilidad por archivo, mapa de módulos, dónde añadir código, tests y límites | Antes de añadir un módulo, tipo DRM o feature del compositor | Responsabilidad de cada archivo, Mapa de módulos, Dónde añadir código nuevo, Dónde van los tests, Qué no debe entrar |
 | `README.md` | Portal de navegación | Inventario, tareas, módulos, contratos, tests y deuda | Para orientarse rápido | Este documento |
 
@@ -47,33 +52,47 @@ Referencias primarias fuera de `docs/`:
 
 | Quiero... | Documento y sección | Código | Verificación |
 |---|---|---|---|
-| Pintar una ventana en un buffer | `tecnica.md` §8 | `../src/compositor.rs` (`Surface`, `Window`, `Compositor::compose`) | `compositor::tests`; `cargo test -p kernel-gfx` |
+| Pintar una ventana en un buffer | `tecnica.md` §8 | `../src/compositor/` (`Surface`, `Window`, `Compositor::render`) | `compositor::tests`; `tests/compositor.rs` |
 | Escribir un píxel en un framebuffer | `tecnica.md` §4 | `../src/framebuffer.rs` (`Framebuffer::put_pixel`, `clear`) | `framebuffer::tests` |
+| Empaquetar un color Rgb/Bgr | `tecnica.md` §4 | `../src/framebuffer.rs` (`PixelFormat::pack_rgb`) | `framebuffer::tests` y `tests/fb_surface.rs` |
+| Imprimir texto en una consola | `tecnica.md` §9 | `../src/text.rs` (`TextGrid`), `../src/fb_surface.rs` (`FbSurface`) | `tests/text_renderer.rs`; `tests/fb_surface.rs` |
+| Añadir controles o ANSI | `tecnica.md` §9.2-§9.3 | `../src/text.rs` (`put_byte`, parser CSI) | Tests de secuencias partidas y controles |
+| Cambiar la fuente o el fallback | `tecnica.md` §9.1 | `../src/font.rs` (`FONT_8X16`), `NOTICE` | `tests/text_renderer.rs`; SHA-256 en `NOTICE` |
+| Implementar la consola GOP | `tecnica.md` §9.5 | `FbSurface` + `TextGrid` en `kernel-boot`/`kernel` | Tests de host; e2e en `kernel-tests`/`xtask` |
 | Recortar o unir rectángulos | `tecnica.md` §4 | `../src/rect.rs` (`Rect::intersect`, `union`, `contains`) | `rect::tests` |
 | Acumular damage entre frames | `tecnica.md` §5 | `../src/damage.rs` (`DamageTracker`, `DamageList`) | `damage::tests` |
-| Implementar ioctls DRM/KMS | `tecnica.md` §6 | `../src/drm.rs` (`DrmDevice`, `DumbBuffer`, `KmsMode`, `PageFlip`); el driver va fuera | `drm::tests`; sin ioctl real todavía |
+| Implementar ioctls DRM/KMS | `tecnica.md` §6.2-§6.3 | `../src/drm/ioctl.rs`, `../src/drm/uapi.rs`, `../src/drm.rs` (`DrmDevice`) | `drm::ioctl::tests`, `drm::uapi::tests` |
+| Probar un dumb scanout | `tecnica.md` §6.4 | `../src/drm/mock.rs` y `../src/drm/mock/device.rs` (`MockDrm`) | `drm::mock::tests` |
+| Integrar `/dev/dri/card0` | `tecnica.md` §6.5 | El dispatch, la VMA y los permisos van en `kernel`/`kernel-drivers` | Pendiente de glue; sin e2e en este repo |
 | Añadir virtio-gpu | `estructura.md` «Un driver» | Contrato en `../src/drm.rs`; el driver vive en `kernel-drivers`/`kernel` | Sin implementación ni smoke actual |
-| Presentar un frame (page flip o copia) | `tecnica.md` §3 y §6 | `../src/drm.rs` (`DrmDevice::page_flip`); backend fuera | Sin backend real; tests de layout en `drm::tests` |
-| Añadir un backend de entrada | `tecnica.md` §7 | `../src/input.rs` (`InputEvent`, `EventType`, `key`, `Modifiers`); origen fuera | `input::tests`; sin backend real |
-| Añadir z-order, alpha o cursor | `tecnica.md` §8 y §11 | `../src/compositor.rs` | Tests nuevos de composición y píxeles |
-| Redibujar solo el damage | `tecnica.md` §5 y §9 | `../src/compositor.rs` (`compose` aún limpia todo el buffer) | Tests de `compositor`; no hay benchmark |
-| Añadir una primitiva (blend, texto) | `estructura.md` «Un primitivo gráfico nuevo» | Módulo nuevo en `../src/`; reexport en `../src/lib.rs` | Tests de host con bordes y buffers pequeños |
-| Entender tamaños ABI | `tecnica.md` §6 y §7 | `../src/drm.rs`, `../src/input.rs` | Tests de `size_of`/`offset_of!` |
-| Medir rendimiento | `tecnica.md` §9 | `../src/compositor.rs`, `../src/framebuffer.rs` | No hay `benches/`; objetivos sin medir |
-| Revisar límites y dependencias | `tecnica.md` §2 y §11; `estructura.md` «Qué no debe entrar» | `../Cargo.toml`, `../src/lib.rs` | `cargo check -p kernel-gfx` |
+| Presentar un frame (page flip o copia) | `tecnica.md` §3 y §6.3 | `DrmDevice::page_flip` síncrono en el mock; backend real fuera | `drm::mock::tests`; sin flip real ni eventos |
+| Añadir un backend de entrada | `tecnica.md` §7 | `../src/input.rs` (`InputEvent`, `EventQueue`, `ascii`, `key_action`); protocolo en `kernel-drivers::virtio_input`; glue fuera | `input::tests` y `tests/input_queue.rs`; sin backend real ni ioctls |
+| Usar z-order, foco o mover/redimensionar | `tecnica.md` §8.1-§8.3 | `../src/compositor/mod.rs` (`Compositor`, `Window`) | `compositor::tests`; `tests/compositor.rs` |
+| Escribir un terminal, editor o panel | `tecnica.md` §8.4 | `../src/compositor/terminal.rs`, `editor.rs`, `monitor.rs` | Tests unitarios de cada widget e integración |
+| Redibujar solo el damage | `tecnica.md` §5, §8.2 y §10 | `../src/compositor/mod.rs` (`Compositor::render`, `copy_screen_to`) | `compositor::tests::damage_*`; `tests/compositor.rs` |
+| Presentar la pantalla en un dumb buffer | `tecnica.md` §8.5 | `Compositor::screen` + `copy_screen_to`; DRM fuera del crate | `tests/compositor.rs::screen_to_pitch_aligned_dumb_buffer` |
+| Añadir una primitiva (blend, gradiente, texto) | `estructura.md` «Un primitivo gráfico nuevo» | Módulo nuevo en `../src/`; reexport en `../src/lib.rs` | Tests de host con bordes y buffers pequeños |
+| Entender tamaños ABI | `tecnica.md` §6.2 y §7 | `../src/drm/uapi.rs`, `../src/drm/ioctl.rs`, `../src/input.rs` | Tests de `size_of`/`offset_of!` y números conocidos |
+| Medir rendimiento | `tecnica.md` §10 | `../src/compositor/mod.rs`, `../src/fb_surface.rs` | No hay `benches/`; objetivos sin medir |
+| Revisar límites y dependencias | `tecnica.md` §2 y §12; `estructura.md` «Qué no debe entrar» | `../Cargo.toml`, `../src/lib.rs` | `cargo check -p kernel-gfx` |
 
 ## Mapa de módulos
 
-| Módulo | Archivo | Responsabilidad | API pública principal | Tests host |
+| Módulo | Archivo | Responsabilidad | API pública principal | Tests unitarios |
 |---|---|---|---|---:|
-| `framebuffer` | [`framebuffer.rs`](../src/framebuffer.rs) | Geometría GOP/DRM y escritura de píxeles con bounds checks | `Framebuffer`, `PixelFormat`, `GfxError` | 4 |
+| `framebuffer` | [`framebuffer.rs`](../src/framebuffer.rs) | Geometría GOP/DRM, escritura de píxeles y empaquetado de color | `Framebuffer`, `PixelFormat`, `GfxError` | 5 |
+| `font` | [`font.rs`](../src/font.rs) | Tabla Terminus 8x16 ASCII y fallback | `FONT_8X16`, `FALLBACK_GLYPH`, `glyph`, `is_printable`, constantes 8x16 | 0 (cubierto por integración) |
+| `text` | [`text.rs`](../src/text.rs) | Grid estático, controles, ANSI y seam de surface | `TextGrid`, `GridError`, `ConsoleSurface`, `MAX_COLS`, `MAX_ROWS` | 0 (cubierto por integración) |
+| `fb_surface` | [`fb_surface.rs`](../src/fb_surface.rs) | Blitting de glifos, cursor y scroll de banda | `FbSurface`, `CURSOR_HEIGHT` | 0 (cubierto por integración) |
 | `rect` | [`rect.rs`](../src/rect.rs) | Rectángulos enteros con intersección, unión y contains | `Rect` | 4 |
 | `damage` | [`damage.rs`](../src/damage.rs) | Coalescencia de rectángulos sucios y snapshot por frame | `DamageTracker`, `DamageList`, `MAX_DAMAGE_RECTS` | 4 |
-| `drm` | [`drm.rs`](../src/drm.rs) | Tipos de la uAPI mínima DRM/KMS y contrato de dispositivo | `DumbBuffer`, `KmsMode`, `PageFlip`, `DrmDevice`, `DrmError` | 2 |
-| `input` | [`input.rs`](../src/input.rs) | Eventos evdev, tipos, subconjunto de key codes y modifiers | `InputEvent`, `EventType`, `key`, `Modifiers` | 3 |
-| `compositor` | [`compositor.rs`](../src/compositor.rs) | Surfaces, ventanas y composición software con damage | `Color`, `Surface`, `Window`, `Compositor` | 3 |
+| `drm` | [`drm.rs`](../src/drm.rs) + [`drm/`](../src/drm/) | Números ioctl x86_64, structs `repr(C)`, contrato de dispositivo y mock de dumb scanout | `DrmDevice`, `MockDrm`, `DrmError`, `DumbBuffer`, `KmsMode`, `PageFlip`, `DrmMode*`, `DRM_IOCTL_*` | 33 |
+| `input` | [`input.rs`](../src/input.rs) | Eventos evdev, tipos, key codes, modifiers, cola acotada con batching y keymap US | `InputEvent`, `EventType`, `EventQueue`, `EventRecord`, `key`, `Modifiers`, `ascii`, `key_action`, `KeyAction` | 3 + 7 integración |
+| `compositor` | [`compositor/`](../src/compositor/) | Surfaces, ventanas decoradas z-order, damage parcial, texto, terminal, editor y monitor | `Color`, `Surface`, `Window`, `WindowStyle`, `Compositor`, `Terminal`, `Editor`, `Monitor`, `draw_text` | 29 |
 
-Total actual: **20 tests de host**.
+Unitarios: **78**. Integración: **25** (`tests/text_renderer.rs` 9 +
+`tests/fb_surface.rs` 5 + `tests/input_queue.rs` 7 + `tests/compositor.rs` 4).
+Total: **103 tests de host**.
 
 ## Contratos con el kernel y reglas de dependencia
 
@@ -84,40 +103,74 @@ kernel-gfx -> (ninguna)
 ```
 
 El crate no depende de `kernel-abi` ni de `kernel-core`. Los errores del
-dominio son `GfxError` y `DrmError`; no se usa `KernelError` para no acoplar las
-primitivas gráficas al TCB.
+dominio son `GfxError`, `DrmError` y `GridError`; no se usa `KernelError` para no
+acoplar las primitivas gráficas al TCB.
 
 Contratos que no deben romperse:
 
 - `Framebuffer` describe geometría (`width`, `height`, `stride`, `bpp`,
   `format`, `size`) y escribe en un `&mut [u8]` del llamador. `is_valid()`
   exige dimensiones no nulas, `stride >= width * bpp` y tamaño suficiente.
-- `put_pixel` acepta `bpp` 3 o 4, escribe little-endian y devuelve
-  `OutOfBounds`, `BufferTooSmall` o `UnsupportedFormat`.
-- `PixelFormat` es descriptivo: no convierte canales ni reordena componentes.
-  Se duplica respecto a `kernel-boot`; la integración debe mapear ambos.
+- `put_pixel` acepta `bpp` 3 o 4 y escribe little-endian; `pack_rgb` solo
+  define `Rgb`/`Bgr` y devuelve `None` para `BitMask`/`Unknown`.
 - `Rect` usa coordenadas `i32` y tamaño `u32`; `right()`/`bottom()` calculan en
   `i64` para evitar overflow.
 - `DamageTracker` acumula hasta 16 rectángulos, fusiona intersecciones e ignora
   rectángulos vacíos; `take()` devuelve un `DamageList` y resetea el tracker.
-- `DrmDevice` es el seam de la uAPI DRM: `create_dumb`, `map_dumb` y
-  `page_flip`. Los ioctls, el mapping y la gestión GEM se implementan fuera.
+- `DRM_IOCTL_*` codifica `_IOC` para x86_64 y se valida contra el tamaño de su
+  struct en tests. Los structs `repr(C)` de `drm::uapi` replican
+  `drm.h`/`drm_mode.h` (punteros como `u64`); no se dereferencian.
+- `DrmDevice` separa el contrato del driver: versión/caps, master/auth,
+  recursos, CRTC/encoder/connector, dumb, framebuffers, SETCRTC, page flip y
+  vblank. Los métodos nuevos tienen default `ENOTTY` para no romper
+  implementaciones antiguas.
+- `MockDrm` exige pitch alineado a 64, 4096x4096 máximo, 64 MiB de presupuesto,
+  handles/fbs acotados, XRGB8888 y validación de SETCRTC. Devuelve `DrmError`
+  con errno (`EINVAL`, `ENOENT`, `ENOSPC`, `ENOMEM`, `EBUSY`, `ENOTTY`).
+  `DESTROY_DUMB`/`RMFB` responden `EBUSY` mientras haya mappings o scanout.
 - `InputEvent` replica `struct input_event` (24 bytes) y es el formato de
   intercambio; el origen real (virtio-input, USB HID) no pertenece a este
-  crate.
-- `Surface` es un `Vec<u32>` de píxeles CPU; `Compositor` compone en un buffer
-  del llamador y devuelve el damage. El backend presenta; el crate no toca
-  pantalla.
+  crate. `EventQueue` tiene capacidad 256 y almacena `EventRecord` con `who`;
+  `read` corta en `SYN_REPORT`/`SYN_DROPPED` y el overflow descarta lo nuevo,
+  cuenta `dropped()` y entrega un `SYN_DROPPED` sintético. `ascii`/`key_action`
+  asumen layout US. Sin semántica rel/abs, LEDs, timer de repeat ni ioctls
+  evdev.
+- `Surface` es un `Vec<u32>` de píxeles CPU con `fill_rect`, `blit` opaco,
+  `resize` y `copy_to_stride`. `Compositor` posee la surface de pantalla,
+  mantiene ventanas de abajo a arriba, damage coalescido y foco; `render` solo
+  redibuja rectángulos sucios y devuelve `DamageList`. El backend presenta; el
+  crate no toca pantalla.
+- `Window` tiene rectángulo exterior, surface de cliente, título, visibilidad y
+  `WindowStyle`; el área cliente excluye borde y barra de título. La copia es
+  1:1 y opaca (sin alpha, escalado ni blur).
+- `Terminal` acota su scrollback (128 por defecto) y su grid; `Editor` mantiene
+  líneas y cursor; `Monitor` guarda líneas de contador. Ninguno llama al
+  kernel ni lee relojes.
+- `font::FONT_8X16` es una tabla `const` de 95 glifos, 16 bytes por glifo, bit 7
+  a la izquierda. Deriva de Terminus Regular 8x16 (OFL-1.1); `NOTICE` contiene
+  la atribución, el SHA-256 y el texto completo de la licencia.
+- `TextGrid` usa celdas estáticas (`MAX_COLS = 512`, `MAX_ROWS = 64`), no
+  asigna y conserva el estado del parser ANSI entre escrituras partidas. El
+  wrap es diferido y el scroll interno limpia la última fila.
+- `ConsoleSurface` define coordenadas de celda; `FbSurface` solo acepta
+  `bpp = 4` con `Rgb`/`Bgr`, respeta `stride` y no escribe padding ni filas
+  fuera de la banda de scroll.
 
 Integración con `kernel`:
 
 - `kernel` reexporta el crate como `kernel::gfx`.
 - El framebuffer real de arranque (GOP) y su mapping viven en `kernel-boot`/
   `kernel`; `kernel-gfx` solo describe geometría y píxeles.
-- No hay driver DRM, virtio-gpu ni backend de presentación en este repo.
-- `lib.rs` no declara `#![forbid(unsafe_code)]`, solo
-  `#![deny(unsafe_op_in_unsafe_fn)]`; el crate no contiene `unsafe`, pero la
-  prohibición es de revisión, no del compilador.
+- La futura consola GOP crea `FbSurface::new(&fb, mapped_buffer)` y un
+  `TextGrid` en un `static`, alimenta bytes desde el teclado y llama a
+  `render`/`scroll_up`.
+- No hay driver DRM, char device `card0`, VMA de dispositivo, ioctl dispatch,
+  virtio-gpu ni backend de presentación en este repo. El mock define el
+  contrato; el glue vive en `kernel`/`kernel-drivers`.
+- `/dev/dri/card0` será `226:0`, solo root, sin `renderD128`. `MAP_DUMB`
+  devuelve un offset que la capa VMA traduce a `MAP_SHARED` RW/NX sobre el
+  buffer DMA del kernel; no se aceptan páginas de usuario.
+- `lib.rs` declara `#![forbid(unsafe_code)]`; no hay excepciones.
 
 Reglas de dependencia:
 
@@ -127,6 +180,7 @@ Reglas de dependencia:
 - Sin syscalls, procesos, scheduler ni userland.
 - Sin Wayland/wlroots, protocolo de ventanas ni libinput.
 - Sin crates externos ni dependencias del workspace sin justificación.
+- Sin parsing de fuentes en build/runtime ni build scripts para la tabla.
 - Sin estado global mutable ni asignación de frames del kernel.
 
 ## Tests host y smokes QEMU
@@ -134,13 +188,23 @@ Reglas de dependencia:
 Comandos locales:
 
 ```bash
-cargo test -p kernel-gfx
-cargo check -p kernel-gfx
+source scripts/env.sh
+cargo test -p kernel-gfx --offline
+cargo clippy -p kernel-gfx --all-targets --offline -- -D warnings
 ```
 
-Cobertura de host: geometría y offsets, escritura y buffers pequeños, recorte y
-unión de rectángulos, merge/tope de damage, layouts de `DumbBuffer` y
-`PageFlip`, layout/key codes de entrada y composición con recorte.
+Cobertura de host: geometría/offsets/pack_rgb, recorte y unión de rectángulos,
+merge/tope de damage, números/direcciones/tamaños ioctl y offsets uAPI,
+límites/pitch de dumb, map/unmap, fb add/get/remove, SETCRTC, PAGE_FLIP,
+recursos, connector, caps/master, rechazos de ioctls, layout/key codes,
+cola acotada (overflow, lotes SYN, `who`/timestamp), modifiers, keymap ASCII y
+flechas, z-order/raise/focus, recorte en bordes, move/resize con damage viejo y
+nuevo, merge de damage sin pantalla completa, decoraciones y glifos de título,
+scrollback/wrap/cursor del terminal, edición del editor, render del monitor,
+determinismo del render y copia a dumb con pitch, cobertura/fallback de la
+fuente, controles CR/LF/BS/TAB, wrap/scroll, ANSI con secuencias partidas,
+glifos con stride padding y ambos formatos, cursor/erase y scroll de banda sin
+tocar bytes fuera.
 
 Los e2e de framebuffer, screenshot e input no viven en este repo:
 
@@ -156,45 +220,64 @@ bash repos/kernel-tests/qemu/matrix-smoke.sh
 | `boot-smoke.sh` | Arranque, framebuffer y consola | Comprueba que el framebuffer de arranque está disponible |
 | `matrix-smoke.sh` | Matriz completa, incluido screenshot | Orquesta el arranque y la comprobación de píxeles |
 
-No hay smoke de compositor, DRM/KMS ni entrada porque esos backends todavía no
-existen. Tampoco hay `tests/`, `benches/` ni `examples/` locales; los 20 tests
-son unitarios.
+No hay smoke de compositor, DRM/KMS, texto ni entrada porque esos backends aún
+no están conectados al kernel. Tampoco hay `benches/` ni `examples/` locales;
+los 103 tests son de host (unitarios + integración).
 
 ## Límites, deuda y próximos pasos
 
 Límites actuales:
 
-- Sin driver DRM real, ioctls KMS/dumb ni mapping del framebuffer.
-- Sin virtio-gpu ni backend de presentación (page flip o copia al framebuffer).
-- Sin backend real de entrada (virtio-input/USB HID); libinput es userland.
+- Sin driver DRM real ni glue de `card0`: no hay registro char, ioctl
+  dispatch, `copy_from_user`/`to_user`, VMA ni mapping de framebuffer. El
+  vocabulario y `MockDrm` están en este crate.
+- Sin virtio-gpu ni backend de presentación real. El page flip del mock es
+  síncrono, sin eventos ni vsync; `WAIT_VBLANK` no duerme.
+- Sin GBM, atomic, planos, cursor, PRIME/dma-buf, syncobj ni leases operativas.
+- Sin backend real de entrada (virtio-input/USB HID): el protocolo ya está en
+  `kernel-drivers::virtio_input`, pero faltan la cola DMA, el char device
+  `/dev/input/event0` (`read` 24 B, `poll`, `EVIOCGNAME`, `EVIOCGBIT`), el
+  `copy_to_user` y libinput. Sin rel/abs, LEDs, timer de repeat ni ioctls evdev
+  en este crate.
 - Sin Wayland/wlroots ni protocolo propio de ventanas.
 - Sin Mesa llvmpipe/EGL ni render acelerado.
-- `compose` limpia todo el buffer de destino y redibuja todas las ventanas
-  visibles; el damage se calcula pero no se usa para recortar el redibujado.
-- Sin z-order configurable (manda el orden de inserción), alpha, escalado,
-  cursor, decoraciones ni vsync.
+- `Compositor::render` ya recorta por damage; no hay benchmark del compositor.
+- `TextGrid::render` redibuja todo el grid; `FbSurface::scroll_up` ya limita la
+  copia a la banda.
+- Sin alpha, blend, blur, sombras, shaders, escalado ni rotación; sin cursor de
+  puntero, arrastre ni redimensionado interactivo; sin plumbing de entrada ni
+  integración DRM dentro del compositor.
+- El daño se coalesce a 16 rectángulos; un frame con más regiones puede acabar
+  en una unión grande.
 - `PixelFormat` se duplica respecto a `kernel-boot` y no se convierte.
-- `lib.rs` no aplica `forbid(unsafe_code)`; conviene alinearlo con el estándar
-  de servicios cuando se toque el crate.
+- `FbSurface` solo soporta `bpp = 4` y `Rgb`/`Bgr`.
+- Fuente fija 8x16 y solo ASCII; sin UTF-8, glyphs anchos, selección de fuente,
+  escalado, negrita/cursiva, parpadeo ni estilos SGR.
+- ANSI limitado: sin regiones de scroll, OSC/DCS, alternate screen ni
+  secuencias privadas con efecto.
+- La consola aún no está conectada a `kernel-boot`/`kernel`.
 - Sin benchmarks; los objetivos de 60 FPS en 1080p son de diseño, no medidos.
 
 Deuda y próximos pasos (F4):
 
-1. `DrmDevice` real con ioctls KMS/dumb en `kernel-drivers`/`kernel`.
-2. virtio-gpu 2D.
-3. Backend de presentación (page flip o copia al FB).
-4. Wayland/wlroots o protocolo propio mínimo.
-5. Mesa llvmpipe/EGL.
-6. Redibujado parcial basado en `DamageList`, z-order/alpha/cursor y
-   benchmarks.
+1. Glue de consola GOP en `kernel-boot`/`kernel` (framebuffer mapeado,
+   `TextGrid` estático, teclado y presentación).
+2. Glue de `card0`: char device, dispatch `DRM_IOCTL_*`, `copy_from_user`,
+   VMA de `MAP_DUMB` y permisos root.
+3. Presentación del compositor en userland: dumb buffer, `copy_screen_to` con
+   `pitch / 4`, `ADDFB2`, `SETCRTC` y `PAGE_FLIP` síncrono.
+4. Damage de texto/celdas y benchmark del compositor.
+5. virtio-gpu 2D, DMA con liberación y backend de presentación real.
+6. Eventos de page flip y vsync cuando el compositor los necesite.
+7. Wayland/wlroots o protocolo propio mínimo; Mesa llvmpipe/EGL.
 
 F3 (9p/virtio-fs, nodos de bloque, virtio-net, ext4 RW, xpm) no toca este
 crate; el trabajo gráfico pertenece a F4.
 
 ## Documentos relacionados y mantenimiento
 
-- [`../README.md`](../README.md): resumen, módulos y límites.
-- [`tecnica.md`](tecnica.md): modelo, formatos y limitaciones.
+- [`../README.md`](../README.md): resumen, API y límites.
+- [`tecnica.md`](tecnica.md): modelo, formatos, texto y limitaciones.
 - [`estructura.md`](estructura.md): árbol, módulos y reglas de dependencia.
 - En el workspace, `repos/kernel-tests/qemu/README.md` y el `xtask` documentan
   el arranque, el screenshot y sus requisitos.
@@ -204,12 +287,16 @@ Al cambiar este repo:
 1. Si añades un módulo, actualiza el mapa de módulos de este índice y el de
    `estructura.md`.
 2. Si añades tests, actualiza el recuento y la columna de verificación; el
-   número vigente se obtiene de los `#[test]` de `src/`.
-3. Si añades un backend o un smoke, documenta dónde vive la implementación y
+   número vigente se obtiene de los `#[test]` de `src/` y `tests/`.
+3. Si cambias la fuente, actualiza `NOTICE` (atribución, SHA-256 y OFL) y
+   `tecnica.md` §9.1.
+4. Si añades un backend o un smoke, documenta dónde vive la implementación y
    enlaza el script; no lo presentes como parte de este crate.
-4. Mantén `compositor` sin dependencias de `drm`; el backend presenta el buffer
-   y el damage.
-5. No dupliques el diseño de `tecnica.md`; enlaza la sección concreta y verifica
+5. Mantén `compositor` sin dependencias de `drm` y `text` sin dependencias de
+   `fb_surface`; el backend presenta el buffer y el damage. Los widgets del
+   compositor usan la fuente embebida, no `fb_surface`.
+6. No dupliques el diseño de `tecnica.md`; enlaza la sección concreta y verifica
    los enlaces a `../src/`.
 
-Licencia: GPL-3.0-or-later. Copyright (C) 2026 xscriptor.
+Licencia: GPL-3.0-or-later. Copyright (C) 2026 xscriptor. La tabla de fuente
+Terminus es OFL-1.1; ver `../NOTICE`.
