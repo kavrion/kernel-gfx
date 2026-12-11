@@ -411,7 +411,7 @@ Los tests unitarios viven en cada módulo; los de integración, en `tests/`
 
 ## Licencia
 
-GPL-3.0-or-later. Copyright (C) 2026 xscriptor <x@xscriptor.com>. Ver `LICENSE`.
+Doble licencia: GPL-3.0-or-later o comercial Kavrion - X - Xscriptor. Copyright (C) 2026 Kavrion - X - Xscriptor <x@xscriptor.com>. Ver `LICENSE`, `LICENSE-GPL-3.0` y `COMMERCIAL.md`.
 
 La tabla de glifos embebida deriva de Terminus Font, Copyright (C) 2020 Dimitar
 Toshkov Zhekov, con Reserved Font Name "Terminus Font", bajo SIL Open Font

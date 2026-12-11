@@ -298,5 +298,5 @@ Al cambiar este repo:
 6. No dupliques el diseño de `tecnica.md`; enlaza la sección concreta y verifica
    los enlaces a `../src/`.
 
-Licencia: GPL-3.0-or-later. Copyright (C) 2026 xscriptor. La tabla de fuente
+Licencia: doble GPL-3.0-or-later o comercial Kavrion - X - Xscriptor. Copyright (C) 2026 Kavrion - X - Xscriptor. La tabla de fuente
 Terminus es OFL-1.1; ver `../NOTICE`.
