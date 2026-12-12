@@ -7,7 +7,7 @@ kernel-gfx/
 ├── Cargo.toml            # crate no_std; sin dependencias
 ├── LICENSE
 ├── NOTICE                # GPL del crate + atribución y OFL-1.1 de Terminus
-├── README.md             # propósito, módulos y estado
+├── README.md             # índice de documentación
 ├── rust-toolchain.toml   # toolchain del workspace (1.100.0)
 ├── src/
 │   ├── lib.rs            # módulos y reexports públicos
@@ -42,7 +42,15 @@ kernel-gfx/
 │   └── compositor.rs     # API pública, widgets, damage y dumb con pitch
 └── docs/
     ├── README.md         # índice y estado
-    ├── tecnica.md        # diseño y limitaciones
+    ├── 01-proposito.md ... 09-licencia-y-referencias.md  # páginas del README raíz
+    ├── tecnica.md        # índice de la documentación técnica
+    ├── tecnica/
+    │   ├── 01-modelo-framebuffer.md
+    │   ├── 02-drm-kms-uapi.md
+    │   ├── 03-input-evdev.md
+    │   ├── 04-compositor-damage.md
+    │   ├── 05-texto-fuente-fb.md
+    │   └── 06-rendimiento-tests-limites.md
     └── estructura.md     # este documento
 ```
 
@@ -80,9 +88,10 @@ los de integración en `tests/`.
 | `tests/fb_surface.rs` | Glifos con padding y ambos formatos, cursor, scroll de banda, rechazos |
 | `tests/input_queue.rs` | Capacidad/overflow, lotes SYN, modifiers, `who`/timestamp y keymap ASCII/flechas |
 | `tests/compositor.rs` | Pantalla→dumb con pitch, widgets en surfaces, damage y determinismo |
-| `README.md` | Resumen, API, límites y comandos |
+| `README.md` | Índice del repositorio y enlaces a `docs/` |
 | `docs/README.md` | Índice y estado |
-| `docs/tecnica.md` | Modelo, formatos, texto y limitaciones |
+| `docs/tecnica.md` | Índice de la documentación técnica: tabla de páginas y regla de lectura |
+| `docs/tecnica/` | Páginas por tema: modelo/framebuffer, DRM/KMS, entrada, compositor/damage, texto y rendimiento/tests/límites |
 | `docs/estructura.md` | Este mapa |
 
 ## Mapa de módulos
@@ -128,7 +137,8 @@ Reglas:
 ### Un cambio en fuente o texto
 
 - La tabla vive en `src/font.rs`; si se cambia la fuente, actualiza `NOTICE`,
-  `docs/tecnica.md` §9.1 y el SHA-256 de procedencia.
+  [`docs/tecnica/05-texto-fuente-fb.md`](tecnica/05-texto-fuente-fb.md) §9.1 y
+  el SHA-256 de procedencia.
 - Los controles y el parser ANSI viven en `src/text.rs`; mantén el estado del
   parser entre bytes y añade tests de secuencias partidas.
 - El dibujo de glifos/cursor/scroll vive en `src/fb_surface.rs`; no mezcles
