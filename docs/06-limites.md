@@ -1,0 +1,48 @@
+# Límites del renderizador
+
+Detalle canónico: [`tecnica/06-rendimiento-tests-limites.md`](tecnica/06-rendimiento-tests-limites.md) §12 y
+[`estructura.md`](estructura.md) «Qué no debe entrar».
+
+- `TextGrid`: `MAX_COLS = 512`, `MAX_ROWS = 64`, 32 KiB de celdas estáticas
+  (`u8` por celda); sin asignación dinámica. Pensado para vivir en un `static`.
+- Celda de 8x16 píxeles; el grid almacena bytes, no UTF-8.
+- ASCII imprimible 0x20..=0x7E; cualquier otro byte imprimible (0x7F..=0xFF) se
+  guarda como `?` y usa el glifo de respaldo.
+- ANSI: `ESC[2J`, `ESC[H`/`ESC[f`, `ESC[r;cH` (1-based, clamp), `ESC[K`
+  (`0K`, `1K`, `2K`); SGR `m` y secuencias desconocidas se consumen. El parser
+  conserva estado entre escrituras partidas.
+- Wrap diferido en la última columna, scroll de una línea al llegar al fondo,
+  TAB a paradas de 8 columnas y BS sin borrar.
+- `FbSurface::scroll_up` copia solo la banda visible con `copy_within`;
+  respeta `stride` y no toca padding ni filas fuera de la banda.
+- No hay UTF-8, glyphs anchos, selección de fuente, escalado, parpadeo de
+  cursor, regiones de scroll ni redibujado parcial de celdas todavía.
+
+Límites del compositor (F4.3 core):
+
+- Copia opaca únicamente: sin alpha, blend, blur, sombras ni shaders.
+- Sin escalado ni rotación; cada ventana copia su surface 1:1 al área cliente.
+- Sin backend DRM ni page flip dentro del compositor; `MockDrm`/`card0` y el
+  glue de presentación viven fuera. El fixture F4.3
+  (`repos/kernel-tests/userland/compositor.rs`) es el consumidor real: compone
+  640x400, copia con `pitch / 4` y presenta con `ADDFB2`/`SETCRTC`/`PAGE_FLIP`.
+- Sin plumbing de entrada: no hay lectura evdev, repetición de teclas ni foco
+  automático; el llamador alimenta bytes o acciones.
+- Sin cursor de puntero, arrastre, redimensionado interactivo ni protocolo de
+  ventanas; las operaciones son llamadas explícitas.
+- Fuente 8x16 ASCII y título de una línea; sin UTF-8, iconos ni decoración
+  dibujada por el cliente.
+- El daño se coalesce a 16 rectángulos; si se llena, el último se une con el
+  nuevo y puede crecer hasta la pantalla completa.
+- `Terminal` conserva hasta `scrollback_limit` líneas (128 por defecto) y
+  `Monitor` 8 líneas por defecto; ambos son acotados y usan `alloc`.
+
+Límites DRM actuales:
+
+- No hay ioctl dispatch real, VMA de dispositivo, MMIO, PCI, DMA ni IRQ en este
+  crate.
+- No hay driver virtio-gpu ni backend de presentación real.
+- `MockDrm` no modela refcounts de mmap: `DESTROY_DUMB` falla con `EBUSY`
+  mientras haya mappings; el `munmap` real debe liberar la referencia.
+- Sin GBM, atomic, planos, cursor, PRIME/dma-buf, syncobj ni leases.
+- Sin eventos de page flip ni vsync real; `WAIT_VBLANK` no espera.
