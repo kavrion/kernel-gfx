@@ -211,7 +211,13 @@ impl DrmDevice for MockDrm {
     }
 
     fn add_fb2(&mut self, request: DrmModeFbCmd2) -> Result<u32, DrmError> {
-        if request.fb_id != 0 || request.flags != 0 || request.pixel_format != DRM_FORMAT_XRGB8888 {
+        if request.fb_id != 0
+            || request.flags != 0
+            || !matches!(
+                request.pixel_format,
+                DRM_FORMAT_XRGB8888 | DRM_FORMAT_ARGB8888
+            )
+        {
             return Err(DrmError::InvalidArgument);
         }
         if request.handles[0] == 0

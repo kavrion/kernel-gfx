@@ -19,12 +19,13 @@ kernel-gfx/
 │   ├── damage.rs         # DamageTracker/DamageList
 │   ├── drm.rs            # errores, límites, tipos de alto nivel y trait
 │   ├── drm/
-│   │   ├── ioctl.rs      # números y direcciones ioctl x86_64
-│   │   ├── uapi.rs       # structs repr(C) y constantes uAPI
+│   │   ├── ioctl.rs      # números y direcciones ioctl x86_64 (core + extendidos)
+│   │   ├── uapi.rs       # structs repr(C) y constantes uAPI base
+│   │   ├── uapi/extended.rs # structs/constantes extendidas (planos, atomic, props, eventos)
 │   │   ├── uapi/tests.rs # tamaños, offsets y números conocidos
 │   │   ├── mock.rs       # MockDrm: estado, tablas y helpers
-│   │   ├── mock/device.rs# impl DrmDevice del mock
-│   │   └── mock/tests.rs # dumb, map, fb, SETCRTC, flip, recursos
+│   │   ├── mock/device.rs# impl DrmDevice del mock (ARGB8888, CAP_PRIME=0)
+│   │   └── mock/tests.rs # dumb, map, fb, SETCRTC, flip, recursos y rechazos
 │   ├── input.rs          # eventos evdev, cola acotada, keymap y modifiers
 │   └── compositor/       # compositor software F4.3 core
 │       ├── mod.rs        # Compositor: pantalla, z-order, damage y render
@@ -69,11 +70,12 @@ los de integración en `tests/`.
 | `src/fb_surface.rs` | `FbSurface`, `CURSOR_HEIGHT`, blitting de glifos, cursor, borrado y scroll stride-aware |
 | `src/rect.rs` | `Rect` y operaciones geométricas |
 | `src/damage.rs` | `DamageTracker`, `DamageList`, `MAX_DAMAGE_RECTS` |
-| `src/drm.rs` | `DrmError`, `DriverVersion`, `DumbLimits`, `KmsMode`, `PageFlip`, `ResourceInfo`, `CrtcState`, `EncoderInfo`, `ConnectorInfo`, `SetCrtcRequest`, `DrmDevice`, `align_up`, `dumb_pitch` y reexports |
-| `src/drm/ioctl.rs` | Codificación `_IOC`, constantes `DRM_IOCTL_*`, accesores de dirección/número/tamaño y lista `SUPPORTED_IOCTLS` |
-| `src/drm/uapi.rs` | Structs `repr(C)` de versión/auth/caps, recursos, modos, framebuffers, dumb, page flip, vblank y leases; constantes de formato/cap/conector |
+| `src/drm.rs` | `DrmError` (incluye `AccessDenied`/`OperationNotSupported`), `DriverVersion`, `DumbLimits`, `KmsMode`, `PageFlip`, `ResourceInfo`, `CrtcState`, `EncoderInfo`, `ConnectorInfo`, `SetCrtcRequest`, `DrmDevice`, `align_up`, `dumb_pitch` y reexports |
+| `src/drm/ioctl.rs` | Codificación `_IOC`, constantes `DRM_IOCTL_*` (base + GET_UNIQUE/SET_UNIQUE, GEM, PRIME, client caps/name, DIRTYFB, planos, propiedades/blobs, OBJ_*, ATOMIC, GETFB2, syncobj/leases), accesores de dirección/número/tamaño y lista `SUPPORTED_IOCTLS` |
+| `src/drm/uapi.rs` | Structs `repr(C)` de versión/auth/caps, recursos, modos, framebuffers, dumb, page flip, vblank y leases; constantes de formato (`XRGB8888`/`ARGB8888`)/cap/conector; `mod extended; pub use extended::*` |
+| `src/drm/uapi/extended.rs` | `DrmPrimeHandle`, `DrmSetClientName`, `DrmModeFbDirtyCmd`/`DrmClipRect`, `DrmModePropertyEnum`/`GetProperty`/`ConnectorSetProperty`, blobs, `DrmModeGetPlaneRes`/`GetPlane`/`SetPlane`, `DrmModeObjGetProperties`/`ObjSetProperty`, `DrmModeAtomic`, `DrmEvent`/`DrmEventVblank`; `DRM_CLIENT_CAP_*`, `DRM_MODE_ATOMIC_*`, `DRM_MODE_PROP_*`, `DRM_MODE_OBJECT_*`, `DRM_EVENT_*` |
 | `src/drm/mock.rs` | `MockDrm`: modo 1024x768@60, tablas de handles/fbs, scanout, contadores y helpers de host |
-| `src/drm/mock/device.rs` | Implementación de `DrmDevice` para `MockDrm` con validación de SETCRTC, flip y errores errno |
+| `src/drm/mock/device.rs` | Implementación de `DrmDevice` para `MockDrm` con validación de SETCRTC, flip, `ADDFB2` XRGB8888/ARGB8888, `DRM_CAP_PRIME=0` y errores errno |
 | `src/drm/uapi/tests.rs` y `src/drm/mock/tests.rs` | Layout ABI, números ioctl y comportamiento del mock |
 | `src/input.rs` | `InputEvent`, `EventType`, `key`, `Modifiers`, `EventQueue` (256), `EventRecord`, `ascii`, `key_action` |
 | `src/compositor/mod.rs` | `Color`, `Surface`, `Window`, `WindowStyle`, `Compositor`, reexports de widgets y `draw_text` |
@@ -191,11 +193,12 @@ Reglas:
 
 ## Dónde van los tests
 
-- **Unitarios**: en cada archivo, `#[cfg(test)] mod tests`; 78 tests actuales
-  (29 en `compositor/`).
+- **Unitarios**: en cada archivo, `#[cfg(test)] mod tests`; 81 tests actuales
+  (29 en `compositor/`; `drm` suma 36 entre `drm.rs`, `uapi/tests.rs`,
+  `ioctl.rs` y `mock/tests.rs`).
 - **Integración de host**: en `tests/`; 25 tests actuales
   (`text_renderer.rs`, `fb_surface.rs`, `input_queue.rs` y `compositor.rs`).
-  Pueden usar `std`, pero no `unsafe` ni crates externos. Total de host: 103.
+  Pueden usar `std`, pero no `unsafe` ni crates externos. Total de host: 106.
 - **Layout ABI**: en `drm/uapi/tests.rs`, `drm/ioctl.rs` e `input.rs` con
   `size_of`/`offset_of!` y números conocidos de x86_64 Linux; la cola y el
   keymap se cubren en `tests/input_queue.rs`.

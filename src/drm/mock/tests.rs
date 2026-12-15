@@ -167,8 +167,10 @@ fn framebuffer_add_get_and_remove() {
     assert_eq!(legacy.handle, dumb.handle);
 
     let mut bad = request;
-    bad.pixel_format = DRM_FORMAT_ARGB8888;
+    bad.pixel_format = 0x3631_4752; // DRM_FORMAT_RGB565: unsupported format
     assert_eq!(drm.add_fb2(bad), Err(DrmError::InvalidArgument));
+    bad.pixel_format = DRM_FORMAT_ARGB8888;
+    let argb_id = drm.add_fb2(bad).unwrap();
     let mut bad = request;
     bad.pitches[0] += 64;
     assert_eq!(drm.add_fb2(bad), Err(DrmError::InvalidArgument));
@@ -191,6 +193,7 @@ fn framebuffer_add_get_and_remove() {
     assert_eq!(drm.destroy_dumb(dumb.handle), Err(DrmError::Busy));
     drm.remove_fb(fb_id).unwrap();
     drm.remove_fb(legacy_id).unwrap();
+    drm.remove_fb(argb_id).unwrap();
     assert_eq!(drm.remove_fb(fb_id), Err(DrmError::NotFound));
     assert_eq!(drm.destroy_dumb(dumb.handle), Ok(()));
     assert_eq!(drm.fb_count(), 0);
@@ -454,7 +457,8 @@ fn unsupported_ioctls_are_not_advertised() {
     assert!(is_supported(DRM_IOCTL_VERSION));
     assert!(is_supported(DRM_IOCTL_MODE_ADDFB2));
     assert!(is_supported(DRM_IOCTL_MODE_GETFB2));
-    assert!(!is_supported(DRM_IOCTL_MODE_ATOMIC));
+    assert!(is_supported(DRM_IOCTL_MODE_ATOMIC));
+    assert!(is_supported(DRM_IOCTL_SET_CLIENT_CAP));
     assert!(!is_supported(DRM_IOCTL_MODE_CREATE_LEASE));
     assert!(!is_supported(DRM_IOCTL_PRIME_HANDLE_TO_FD));
     assert!(!is_supported(DRM_IOCTL_SYNCOBJ_CREATE));

@@ -77,30 +77,39 @@ pub const DRM_IOCTL_VERSION: u32 = iowr(0x00, size_of::<DrmVersion>());
 pub const DRM_IOCTL_GET_UNIQUE: u32 = iowr(0x01, size_of::<DrmUnique>());
 /// `DRM_IOCTL_GET_MAGIC`.
 pub const DRM_IOCTL_GET_MAGIC: u32 = ior(0x02, size_of::<DrmAuth>());
+/// `DRM_IOCTL_SET_UNIQUE` (busid; clearing with `unique_len = 0` drops it).
+pub const DRM_IOCTL_SET_UNIQUE: u32 = iow(0x10, size_of::<DrmUnique>());
+/// Legacy alias for clearing the bus id: `SET_UNIQUE` with `unique_len = 0`.
+pub const DRM_IOCTL_DROP_UNIQUE: u32 = DRM_IOCTL_SET_UNIQUE;
 /// `DRM_IOCTL_SET_VERSION`.
 pub const DRM_IOCTL_SET_VERSION: u32 = iowr(0x07, size_of::<DrmSetVersion>());
-/// `DRM_IOCTL_GEM_CLOSE` (declared for libdrm; unsupported).
+/// `DRM_IOCTL_GEM_CLOSE`.
 pub const DRM_IOCTL_GEM_CLOSE: u32 = iow(0x09, size_of::<DrmGemClose>());
-/// `DRM_IOCTL_GEM_FLINK` (unsupported).
+/// `DRM_IOCTL_GEM_FLINK`.
 pub const DRM_IOCTL_GEM_FLINK: u32 = iowr(0x0a, size_of::<DrmGemFlink>());
-/// `DRM_IOCTL_GEM_OPEN` (unsupported).
+/// `DRM_IOCTL_GEM_OPEN`.
 pub const DRM_IOCTL_GEM_OPEN: u32 = iowr(0x0b, size_of::<DrmGemOpen>());
 /// `DRM_IOCTL_GET_CAP`.
 pub const DRM_IOCTL_GET_CAP: u32 = iowr(0x0c, size_of::<DrmGetCap>());
-/// `DRM_IOCTL_SET_CLIENT_CAP` (unsupported: no atomic/planes).
+/// `DRM_IOCTL_SET_CLIENT_CAP`.
 pub const DRM_IOCTL_SET_CLIENT_CAP: u32 = iow(0x0d, size_of::<DrmSetClientCap>());
+/// `DRM_IOCTL_GET_CLIENT_CAP`: Kavrion extension (upstream Linux has only
+/// `SET_CLIENT_CAP`); uses the same 16-byte capability/value struct.
+pub const DRM_IOCTL_GET_CLIENT_CAP: u32 = iowr(0xd3, size_of::<DrmSetClientCap>());
 /// `DRM_IOCTL_AUTH_MAGIC`.
 pub const DRM_IOCTL_AUTH_MAGIC: u32 = iow(0x11, size_of::<DrmAuth>());
-/// `DRM_IOCTL_SET_MASTER` (root-only, no-op).
+/// `DRM_IOCTL_SET_MASTER`.
 pub const DRM_IOCTL_SET_MASTER: u32 = io(0x1e);
-/// `DRM_IOCTL_DROP_MASTER` (root-only, no-op).
+/// `DRM_IOCTL_DROP_MASTER`.
 pub const DRM_IOCTL_DROP_MASTER: u32 = io(0x1f);
 /// `DRM_IOCTL_WAIT_VBLANK`; the C argument is a 24-byte union.
 pub const DRM_IOCTL_WAIT_VBLANK: u32 = iowr(0x3a, size_of::<DrmWaitVblankReply>());
-/// `DRM_IOCTL_PRIME_HANDLE_TO_FD` (unsupported; 12-byte `drm_prime_handle`).
-pub const DRM_IOCTL_PRIME_HANDLE_TO_FD: u32 = iowr(0x2d, 12);
-/// `DRM_IOCTL_PRIME_FD_TO_HANDLE` (unsupported).
-pub const DRM_IOCTL_PRIME_FD_TO_HANDLE: u32 = iowr(0x2e, 12);
+/// `DRM_IOCTL_PRIME_HANDLE_TO_FD`.
+pub const DRM_IOCTL_PRIME_HANDLE_TO_FD: u32 = iowr(0x2d, size_of::<DrmPrimeHandle>());
+/// `DRM_IOCTL_PRIME_FD_TO_HANDLE`.
+pub const DRM_IOCTL_PRIME_FD_TO_HANDLE: u32 = iowr(0x2e, size_of::<DrmPrimeHandle>());
+/// `DRM_IOCTL_SET_CLIENT_NAME`.
+pub const DRM_IOCTL_SET_CLIENT_NAME: u32 = iowr(0xd1, size_of::<DrmSetClientName>());
 
 /// `DRM_IOCTL_MODE_GETRESOURCES`.
 pub const DRM_IOCTL_MODE_GETRESOURCES: u32 = iowr(0xA0, size_of::<DrmModeCardRes>());
@@ -112,6 +121,12 @@ pub const DRM_IOCTL_MODE_SETCRTC: u32 = iowr(0xA2, size_of::<DrmModeCrtc>());
 pub const DRM_IOCTL_MODE_GETENCODER: u32 = iowr(0xA6, size_of::<DrmModeGetEncoder>());
 /// `DRM_IOCTL_MODE_GETCONNECTOR`.
 pub const DRM_IOCTL_MODE_GETCONNECTOR: u32 = iowr(0xA7, size_of::<DrmModeGetConnector>());
+/// `DRM_IOCTL_MODE_GETPROPERTY`.
+pub const DRM_IOCTL_MODE_GETPROPERTY: u32 = iowr(0xAA, size_of::<DrmModeGetProperty>());
+/// `DRM_IOCTL_MODE_SETPROPERTY` (legacy connector property set).
+pub const DRM_IOCTL_MODE_SETPROPERTY: u32 = iowr(0xAB, size_of::<DrmModeConnectorSetProperty>());
+/// `DRM_IOCTL_MODE_GETPROPBLOB`.
+pub const DRM_IOCTL_MODE_GETPROPBLOB: u32 = iowr(0xAC, size_of::<DrmModeGetBlob>());
 /// `DRM_IOCTL_MODE_GETFB` (legacy).
 pub const DRM_IOCTL_MODE_GETFB: u32 = iowr(0xAD, size_of::<DrmModeFbCmd>());
 /// `DRM_IOCTL_MODE_ADDFB` (legacy, enables kmscube's `drmModeAddFB`).
@@ -120,16 +135,32 @@ pub const DRM_IOCTL_MODE_ADDFB: u32 = iowr(0xAE, size_of::<DrmModeFbCmd>());
 pub const DRM_IOCTL_MODE_RMFB: u32 = iowr(0xAF, size_of::<u32>());
 /// `DRM_IOCTL_MODE_PAGE_FLIP`.
 pub const DRM_IOCTL_MODE_PAGE_FLIP: u32 = iowr(0xB0, size_of::<DrmModeCrtcPageFlip>());
+/// `DRM_IOCTL_MODE_DIRTYFB`.
+pub const DRM_IOCTL_MODE_DIRTYFB: u32 = iowr(0xB1, size_of::<DrmModeFbDirtyCmd>());
 /// `DRM_IOCTL_MODE_CREATE_DUMB`.
 pub const DRM_IOCTL_MODE_CREATE_DUMB: u32 = iowr(0xB2, size_of::<DumbBuffer>());
 /// `DRM_IOCTL_MODE_MAP_DUMB`.
 pub const DRM_IOCTL_MODE_MAP_DUMB: u32 = iowr(0xB3, size_of::<DrmModeMapDumb>());
 /// `DRM_IOCTL_MODE_DESTROY_DUMB`.
 pub const DRM_IOCTL_MODE_DESTROY_DUMB: u32 = iowr(0xB4, size_of::<DrmModeDestroyDumb>());
+/// `DRM_IOCTL_MODE_GETPLANERESOURCES`.
+pub const DRM_IOCTL_MODE_GETPLANERESOURCES: u32 = iowr(0xB5, size_of::<DrmModeGetPlaneRes>());
+/// `DRM_IOCTL_MODE_GETPLANE`.
+pub const DRM_IOCTL_MODE_GETPLANE: u32 = iowr(0xB6, size_of::<DrmModeGetPlane>());
+/// `DRM_IOCTL_MODE_SETPLANE`.
+pub const DRM_IOCTL_MODE_SETPLANE: u32 = iowr(0xB7, size_of::<DrmModeSetPlane>());
 /// `DRM_IOCTL_MODE_ADDFB2`.
 pub const DRM_IOCTL_MODE_ADDFB2: u32 = iowr(0xB8, size_of::<DrmModeFbCmd2>());
-/// `DRM_IOCTL_MODE_ATOMIC` (unsupported; 56-byte `drm_mode_atomic`).
-pub const DRM_IOCTL_MODE_ATOMIC: u32 = iowr(0xBC, 56);
+/// `DRM_IOCTL_MODE_OBJ_GETPROPERTIES`.
+pub const DRM_IOCTL_MODE_OBJ_GETPROPERTIES: u32 = iowr(0xB9, size_of::<DrmModeObjGetProperties>());
+/// `DRM_IOCTL_MODE_OBJ_SETPROPERTY`.
+pub const DRM_IOCTL_MODE_OBJ_SETPROPERTY: u32 = iowr(0xBA, size_of::<DrmModeObjSetProperty>());
+/// `DRM_IOCTL_MODE_ATOMIC`.
+pub const DRM_IOCTL_MODE_ATOMIC: u32 = iowr(0xBC, size_of::<DrmModeAtomic>());
+/// `DRM_IOCTL_MODE_CREATEPROPBLOB`.
+pub const DRM_IOCTL_MODE_CREATEPROPBLOB: u32 = iowr(0xBD, size_of::<DrmModeCreateBlob>());
+/// `DRM_IOCTL_MODE_DESTROYPROPBLOB`.
+pub const DRM_IOCTL_MODE_DESTROYPROPBLOB: u32 = iowr(0xBE, size_of::<DrmModeDestroyBlob>());
 /// `DRM_IOCTL_SYNCOBJ_CREATE` (unsupported; 8-byte `drm_syncobj_create`).
 pub const DRM_IOCTL_SYNCOBJ_CREATE: u32 = iowr(0xBF, 8);
 /// `DRM_IOCTL_MODE_CREATE_LEASE` (unsupported).
@@ -146,25 +177,45 @@ pub const DRM_IOCTL_MODE_GETFB2: u32 = iowr(0xCE, size_of::<DrmModeFbCmd2>());
 /// Requests implemented by the F4.1 mock device and the future card0 layer.
 pub const SUPPORTED_IOCTLS: &[u32] = &[
     DRM_IOCTL_VERSION,
+    DRM_IOCTL_GET_UNIQUE,
+    DRM_IOCTL_SET_UNIQUE,
     DRM_IOCTL_GET_MAGIC,
     DRM_IOCTL_AUTH_MAGIC,
     DRM_IOCTL_SET_MASTER,
     DRM_IOCTL_DROP_MASTER,
     DRM_IOCTL_GET_CAP,
+    DRM_IOCTL_SET_CLIENT_CAP,
+    DRM_IOCTL_GET_CLIENT_CAP,
+    DRM_IOCTL_SET_CLIENT_NAME,
+    DRM_IOCTL_GEM_CLOSE,
+    DRM_IOCTL_GEM_FLINK,
+    DRM_IOCTL_GEM_OPEN,
     DRM_IOCTL_WAIT_VBLANK,
     DRM_IOCTL_MODE_GETRESOURCES,
     DRM_IOCTL_MODE_GETCRTC,
     DRM_IOCTL_MODE_SETCRTC,
     DRM_IOCTL_MODE_GETENCODER,
     DRM_IOCTL_MODE_GETCONNECTOR,
+    DRM_IOCTL_MODE_GETPROPERTY,
+    DRM_IOCTL_MODE_SETPROPERTY,
+    DRM_IOCTL_MODE_GETPROPBLOB,
     DRM_IOCTL_MODE_GETFB,
     DRM_IOCTL_MODE_ADDFB,
     DRM_IOCTL_MODE_RMFB,
     DRM_IOCTL_MODE_PAGE_FLIP,
+    DRM_IOCTL_MODE_DIRTYFB,
     DRM_IOCTL_MODE_CREATE_DUMB,
     DRM_IOCTL_MODE_MAP_DUMB,
     DRM_IOCTL_MODE_DESTROY_DUMB,
+    DRM_IOCTL_MODE_GETPLANERESOURCES,
+    DRM_IOCTL_MODE_GETPLANE,
+    DRM_IOCTL_MODE_SETPLANE,
     DRM_IOCTL_MODE_ADDFB2,
+    DRM_IOCTL_MODE_OBJ_GETPROPERTIES,
+    DRM_IOCTL_MODE_OBJ_SETPROPERTY,
+    DRM_IOCTL_MODE_ATOMIC,
+    DRM_IOCTL_MODE_CREATEPROPBLOB,
+    DRM_IOCTL_MODE_DESTROYPROPBLOB,
     DRM_IOCTL_MODE_GETFB2,
 ];
 
@@ -201,10 +252,13 @@ mod tests {
         assert_eq!(DRM_IOCTL_GEM_OPEN, 0xc010_640b);
         assert_eq!(DRM_IOCTL_GET_CAP, 0xc010_640c);
         assert_eq!(DRM_IOCTL_SET_CLIENT_CAP, 0x4010_640d);
+        assert_eq!(DRM_IOCTL_SET_UNIQUE, 0x4010_6410);
         assert_eq!(DRM_IOCTL_AUTH_MAGIC, 0x4004_6411);
         assert_eq!(DRM_IOCTL_SET_MASTER, 0x0000_641e);
         assert_eq!(DRM_IOCTL_DROP_MASTER, 0x0000_641f);
         assert_eq!(DRM_IOCTL_WAIT_VBLANK, 0xc018_643a);
+        assert_eq!(DRM_IOCTL_SET_CLIENT_NAME, 0xc010_64d1);
+        assert_eq!(DRM_IOCTL_GET_CLIENT_CAP, 0xc010_64d3);
     }
 
     #[test]
@@ -221,8 +275,19 @@ mod tests {
         assert_eq!(DRM_IOCTL_MODE_CREATE_DUMB, 0xc020_64b2);
         assert_eq!(DRM_IOCTL_MODE_MAP_DUMB, 0xc010_64b3);
         assert_eq!(DRM_IOCTL_MODE_DESTROY_DUMB, 0xc004_64b4);
+        assert_eq!(DRM_IOCTL_MODE_DIRTYFB, 0xc018_64b1);
+        assert_eq!(DRM_IOCTL_MODE_GETPLANERESOURCES, 0xc010_64b5);
+        assert_eq!(DRM_IOCTL_MODE_GETPLANE, 0xc020_64b6);
+        assert_eq!(DRM_IOCTL_MODE_SETPLANE, 0xc030_64b7);
         assert_eq!(DRM_IOCTL_MODE_ADDFB2, 0xc068_64b8);
+        assert_eq!(DRM_IOCTL_MODE_OBJ_GETPROPERTIES, 0xc020_64b9);
+        assert_eq!(DRM_IOCTL_MODE_OBJ_SETPROPERTY, 0xc018_64ba);
         assert_eq!(DRM_IOCTL_MODE_ATOMIC, 0xc038_64bc);
+        assert_eq!(DRM_IOCTL_MODE_CREATEPROPBLOB, 0xc010_64bd);
+        assert_eq!(DRM_IOCTL_MODE_DESTROYPROPBLOB, 0xc004_64be);
+        assert_eq!(DRM_IOCTL_MODE_GETPROPERTY, 0xc040_64aa);
+        assert_eq!(DRM_IOCTL_MODE_SETPROPERTY, 0xc010_64ab);
+        assert_eq!(DRM_IOCTL_MODE_GETPROPBLOB, 0xc010_64ac);
         assert_eq!(DRM_IOCTL_SYNCOBJ_CREATE, 0xc008_64bf);
         assert_eq!(DRM_IOCTL_MODE_CREATE_LEASE, 0xc018_64c6);
         assert_eq!(DRM_IOCTL_MODE_LIST_LESSEES, 0xc010_64c7);
@@ -263,6 +328,44 @@ mod tests {
             (DRM_IOCTL_MODE_MAP_DUMB, size_of::<DrmModeMapDumb>()),
             (DRM_IOCTL_MODE_DESTROY_DUMB, size_of::<DrmModeDestroyDumb>()),
             (DRM_IOCTL_MODE_ADDFB2, size_of::<DrmModeFbCmd2>()),
+            (DRM_IOCTL_MODE_DIRTYFB, size_of::<DrmModeFbDirtyCmd>()),
+            (DRM_IOCTL_MODE_GETPROPERTY, size_of::<DrmModeGetProperty>()),
+            (
+                DRM_IOCTL_MODE_SETPROPERTY,
+                size_of::<DrmModeConnectorSetProperty>(),
+            ),
+            (DRM_IOCTL_MODE_GETPROPBLOB, size_of::<DrmModeGetBlob>()),
+            (
+                DRM_IOCTL_MODE_GETPLANERESOURCES,
+                size_of::<DrmModeGetPlaneRes>(),
+            ),
+            (DRM_IOCTL_MODE_GETPLANE, size_of::<DrmModeGetPlane>()),
+            (DRM_IOCTL_MODE_SETPLANE, size_of::<DrmModeSetPlane>()),
+            (
+                DRM_IOCTL_MODE_OBJ_GETPROPERTIES,
+                size_of::<DrmModeObjGetProperties>(),
+            ),
+            (
+                DRM_IOCTL_MODE_OBJ_SETPROPERTY,
+                size_of::<DrmModeObjSetProperty>(),
+            ),
+            (DRM_IOCTL_MODE_ATOMIC, size_of::<DrmModeAtomic>()),
+            (
+                DRM_IOCTL_MODE_CREATEPROPBLOB,
+                size_of::<DrmModeCreateBlob>(),
+            ),
+            (
+                DRM_IOCTL_MODE_DESTROYPROPBLOB,
+                size_of::<DrmModeDestroyBlob>(),
+            ),
+            (DRM_IOCTL_SET_UNIQUE, size_of::<DrmUnique>()),
+            (DRM_IOCTL_SET_CLIENT_NAME, size_of::<DrmSetClientName>()),
+            (DRM_IOCTL_GET_CLIENT_CAP, size_of::<DrmSetClientCap>()),
+            (DRM_IOCTL_GEM_CLOSE, size_of::<DrmGemClose>()),
+            (DRM_IOCTL_GEM_FLINK, size_of::<DrmGemFlink>()),
+            (DRM_IOCTL_GEM_OPEN, size_of::<DrmGemOpen>()),
+            (DRM_IOCTL_PRIME_HANDLE_TO_FD, size_of::<DrmPrimeHandle>()),
+            (DRM_IOCTL_PRIME_FD_TO_HANDLE, size_of::<DrmPrimeHandle>()),
             (DRM_IOCTL_MODE_CREATE_LEASE, size_of::<DrmModeCreateLease>()),
             (DRM_IOCTL_MODE_LIST_LESSEES, size_of::<DrmModeListLessees>()),
             (DRM_IOCTL_MODE_GET_LEASE, size_of::<DrmModeGetLease>()),
@@ -287,11 +390,12 @@ mod tests {
             assert_eq!(ioc_type(*request), DRM_IOCTL_BASE);
             assert!(is_supported(*request));
         }
-        assert!(!is_supported(DRM_IOCTL_MODE_ATOMIC));
+        assert!(is_supported(DRM_IOCTL_MODE_ATOMIC));
+        assert!(is_supported(DRM_IOCTL_SET_CLIENT_CAP));
+        assert!(is_supported(DRM_IOCTL_MODE_OBJ_GETPROPERTIES));
         assert!(!is_supported(DRM_IOCTL_MODE_CREATE_LEASE));
         assert!(!is_supported(DRM_IOCTL_PRIME_HANDLE_TO_FD));
         assert!(!is_supported(DRM_IOCTL_SYNCOBJ_CREATE));
-        assert!(!is_supported(DRM_IOCTL_SET_CLIENT_CAP));
         assert!(!is_supported(0));
     }
 }

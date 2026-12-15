@@ -65,6 +65,10 @@ pub enum DrmError {
     NotSupported = 25,
     /// `ENOSPC`: a device table or memory budget is exhausted.
     NoSpace = 28,
+    /// `EACCES`: the caller is not the DRM master or the node rejects the request.
+    AccessDenied = 13,
+    /// `EOPNOTSUPP`: the operation is recognised but genuinely unsupported.
+    OperationNotSupported = 95,
 }
 
 impl DrmError {
@@ -83,6 +87,8 @@ impl fmt::Display for DrmError {
             Self::InvalidArgument => "invalid argument",
             Self::NotSupported => "not supported",
             Self::NoSpace => "no space left",
+            Self::AccessDenied => "permission denied",
+            Self::OperationNotSupported => "operation not supported",
         };
         formatter.write_str(text)
     }
@@ -432,6 +438,8 @@ mod tests {
         assert_eq!(DrmError::InvalidArgument.errno(), 22);
         assert_eq!(DrmError::NotSupported.errno(), 25);
         assert_eq!(DrmError::NoSpace.errno(), 28);
+        assert_eq!(DrmError::AccessDenied.errno(), 13);
+        assert_eq!(DrmError::OperationNotSupported.errno(), 95);
     }
 
     #[test]
