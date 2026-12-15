@@ -235,3 +235,128 @@ fn uapi_constants_match_linux_headers() {
     assert_eq!(DRM_VBLANK_ABSOLUTE, 0x0);
     assert_eq!(DRM_VBLANK_RELATIVE, 0x1);
 }
+
+#[test]
+fn extended_drm_struct_sizes_match_x86_64_linux() {
+    assert_eq!(size_of::<DrmPrimeHandle>(), 12);
+    assert_eq!(size_of::<DrmSetClientName>(), 16);
+    assert_eq!(size_of::<DrmModeFbDirtyCmd>(), 24);
+    assert_eq!(size_of::<DrmClipRect>(), 8);
+    assert_eq!(size_of::<DrmModePropertyEnum>(), 40);
+    assert_eq!(size_of::<DrmModeGetProperty>(), 64);
+    assert_eq!(size_of::<DrmModeConnectorSetProperty>(), 16);
+    assert_eq!(size_of::<DrmModeGetBlob>(), 16);
+    assert_eq!(size_of::<DrmModeCreateBlob>(), 16);
+    assert_eq!(size_of::<DrmModeDestroyBlob>(), 4);
+    assert_eq!(size_of::<DrmModeGetPlaneRes>(), 16);
+    assert_eq!(size_of::<DrmModeGetPlane>(), 32);
+    assert_eq!(size_of::<DrmModeSetPlane>(), 48);
+    assert_eq!(size_of::<DrmModeObjGetProperties>(), 32);
+    assert_eq!(size_of::<DrmModeObjSetProperty>(), 24);
+    assert_eq!(size_of::<DrmModeAtomic>(), 56);
+    assert_eq!(size_of::<DrmEvent>(), 8);
+    assert_eq!(size_of::<DrmEventVblank>(), DRM_EVENT_VBLANK_BYTES);
+}
+
+#[test]
+fn extended_drm_offsets_match_uapi() {
+    assert_eq!(offset_of!(DrmPrimeHandle, handle), 0);
+    assert_eq!(offset_of!(DrmPrimeHandle, flags), 4);
+    assert_eq!(offset_of!(DrmPrimeHandle, fd), 8);
+    assert_eq!(offset_of!(DrmSetClientName, name_len), 0);
+    assert_eq!(offset_of!(DrmSetClientName, name), 8);
+    assert_eq!(offset_of!(DrmModeFbDirtyCmd, fb_id), 0);
+    assert_eq!(offset_of!(DrmModeFbDirtyCmd, flags), 4);
+    assert_eq!(offset_of!(DrmModeFbDirtyCmd, color), 8);
+    assert_eq!(offset_of!(DrmModeFbDirtyCmd, num_clips), 12);
+    assert_eq!(offset_of!(DrmModeFbDirtyCmd, clips_ptr), 16);
+
+    assert_eq!(offset_of!(DrmModePropertyEnum, value), 0);
+    assert_eq!(offset_of!(DrmModePropertyEnum, name), 8);
+    assert_eq!(offset_of!(DrmModeGetProperty, values_ptr), 0);
+    assert_eq!(offset_of!(DrmModeGetProperty, enum_blob_ptr), 8);
+    assert_eq!(offset_of!(DrmModeGetProperty, prop_id), 16);
+    assert_eq!(offset_of!(DrmModeGetProperty, flags), 20);
+    assert_eq!(offset_of!(DrmModeGetProperty, name), 24);
+    assert_eq!(offset_of!(DrmModeGetProperty, count_values), 56);
+    assert_eq!(offset_of!(DrmModeGetProperty, count_enum_blobs), 60);
+    assert_eq!(offset_of!(DrmModeConnectorSetProperty, value), 0);
+    assert_eq!(offset_of!(DrmModeConnectorSetProperty, prop_id), 8);
+    assert_eq!(offset_of!(DrmModeConnectorSetProperty, connector_id), 12);
+    assert_eq!(offset_of!(DrmModeGetBlob, blob_id), 0);
+    assert_eq!(offset_of!(DrmModeGetBlob, length), 4);
+    assert_eq!(offset_of!(DrmModeGetBlob, data), 8);
+    assert_eq!(offset_of!(DrmModeCreateBlob, data), 0);
+    assert_eq!(offset_of!(DrmModeCreateBlob, length), 8);
+    assert_eq!(offset_of!(DrmModeCreateBlob, blob_id), 12);
+
+    assert_eq!(offset_of!(DrmModeGetPlaneRes, plane_id_ptr), 0);
+    assert_eq!(offset_of!(DrmModeGetPlaneRes, count_planes), 8);
+    assert_eq!(offset_of!(DrmModeGetPlane, plane_id), 0);
+    assert_eq!(offset_of!(DrmModeGetPlane, crtc_id), 4);
+    assert_eq!(offset_of!(DrmModeGetPlane, fb_id), 8);
+    assert_eq!(offset_of!(DrmModeGetPlane, possible_crtcs), 12);
+    assert_eq!(offset_of!(DrmModeGetPlane, gamma_size), 16);
+    assert_eq!(offset_of!(DrmModeGetPlane, count_format_types), 20);
+    assert_eq!(offset_of!(DrmModeGetPlane, format_type_ptr), 24);
+    assert_eq!(offset_of!(DrmModeSetPlane, plane_id), 0);
+    assert_eq!(offset_of!(DrmModeSetPlane, crtc_id), 4);
+    assert_eq!(offset_of!(DrmModeSetPlane, fb_id), 8);
+    assert_eq!(offset_of!(DrmModeSetPlane, flags), 12);
+    assert_eq!(offset_of!(DrmModeSetPlane, crtc_x), 16);
+    assert_eq!(offset_of!(DrmModeSetPlane, crtc_y), 20);
+    assert_eq!(offset_of!(DrmModeSetPlane, crtc_w), 24);
+    assert_eq!(offset_of!(DrmModeSetPlane, crtc_h), 28);
+    assert_eq!(offset_of!(DrmModeSetPlane, src_x), 32);
+    assert_eq!(offset_of!(DrmModeSetPlane, src_y), 36);
+    assert_eq!(offset_of!(DrmModeSetPlane, src_h), 40);
+    assert_eq!(offset_of!(DrmModeSetPlane, src_w), 44);
+
+    assert_eq!(offset_of!(DrmModeObjGetProperties, props_ptr), 0);
+    assert_eq!(offset_of!(DrmModeObjGetProperties, prop_values_ptr), 8);
+    assert_eq!(offset_of!(DrmModeObjGetProperties, count_props), 16);
+    assert_eq!(offset_of!(DrmModeObjGetProperties, obj_id), 20);
+    assert_eq!(offset_of!(DrmModeObjGetProperties, obj_type), 24);
+    assert_eq!(offset_of!(DrmModeObjSetProperty, value), 0);
+    assert_eq!(offset_of!(DrmModeObjSetProperty, prop_id), 8);
+    assert_eq!(offset_of!(DrmModeObjSetProperty, obj_id), 12);
+    assert_eq!(offset_of!(DrmModeObjSetProperty, obj_type), 16);
+    assert_eq!(offset_of!(DrmModeAtomic, flags), 0);
+    assert_eq!(offset_of!(DrmModeAtomic, count_objs), 4);
+    assert_eq!(offset_of!(DrmModeAtomic, objs_ptr), 8);
+    assert_eq!(offset_of!(DrmModeAtomic, count_props_ptr), 16);
+    assert_eq!(offset_of!(DrmModeAtomic, props_ptr), 24);
+    assert_eq!(offset_of!(DrmModeAtomic, prop_values_ptr), 32);
+    assert_eq!(offset_of!(DrmModeAtomic, reserved), 40);
+    assert_eq!(offset_of!(DrmModeAtomic, user_data), 48);
+    assert_eq!(offset_of!(DrmEventVblank, type_), 0);
+    assert_eq!(offset_of!(DrmEventVblank, length), 4);
+    assert_eq!(offset_of!(DrmEventVblank, user_data), 8);
+    assert_eq!(offset_of!(DrmEventVblank, tv_sec), 16);
+    assert_eq!(offset_of!(DrmEventVblank, tv_usec), 20);
+    assert_eq!(offset_of!(DrmEventVblank, sequence), 24);
+    assert_eq!(offset_of!(DrmEventVblank, crtc_id), 28);
+}
+
+#[test]
+fn property_atomic_and_event_constants_match_linux_headers() {
+    assert_eq!(DRM_CLIENT_CAP_UNIVERSAL_PLANES, 2);
+    assert_eq!(DRM_CLIENT_CAP_ATOMIC, 3);
+    assert_eq!(DRM_MODE_PROP_RANGE, 2);
+    assert_eq!(DRM_MODE_PROP_ENUM, 8);
+    assert_eq!(DRM_MODE_PROP_BLOB, 16);
+    assert_eq!(DRM_MODE_PROP_OBJECT, 0x40);
+    assert_eq!(DRM_MODE_PROP_SIGNED_RANGE, 0x80);
+    assert_eq!(DRM_MODE_PROP_ATOMIC, 0x8000_0000);
+    assert_eq!(DRM_MODE_OBJECT_CRTC, 0xcccc_cccc);
+    assert_eq!(DRM_MODE_OBJECT_CONNECTOR, 0xc0c0_c0c0);
+    assert_eq!(DRM_MODE_OBJECT_FB, 0xfbfb_fbfb);
+    assert_eq!(DRM_MODE_OBJECT_PLANE, 0xeeee_eeee);
+    assert_eq!(DRM_MODE_ATOMIC_TEST_ONLY, 0x100);
+    assert_eq!(DRM_MODE_ATOMIC_NONBLOCK, 0x200);
+    assert_eq!(DRM_MODE_ATOMIC_ALLOW_MODESET, 0x400);
+    assert_eq!(DRM_MODE_DPMS_ON, 0);
+    assert_eq!(DRM_MODE_DPMS_OFF, 3);
+    assert_eq!(DRM_EVENT_FLIP_COMPLETE, 2);
+    assert_eq!(DRM_EVENT_VBLANK_BYTES, 32);
+}

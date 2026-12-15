@@ -40,9 +40,14 @@ Límites del compositor (F4.3 core):
 Límites DRM actuales:
 
 - No hay ioctl dispatch real, VMA de dispositivo, MMIO, PCI, DMA ni IRQ en este
-  crate.
-- No hay driver virtio-gpu ni backend de presentación real.
+  crate; el glue y los drivers viven en `kernel`/`kernel-drivers`.
+- No hay driver virtio-gpu ni backend de presentación real en este crate.
 - `MockDrm` no modela refcounts de mmap: `DESTROY_DUMB` falla con `EBUSY`
   mientras haya mappings; el `munmap` real debe liberar la referencia.
-- Sin GBM, atomic, planos, cursor, PRIME/dma-buf, syncobj ni leases.
-- Sin eventos de page flip ni vsync real; `WAIT_VBLANK` no espera.
+- La uAPI extendida (`uapi/extended.rs`, ioctls de planos/propiedades/atomic/
+  eventos) está declarada y validada en tamaño; el mock acepta `ADDFB2` con
+  XRGB8888/ARGB8888 y publica `DRM_CAP_PRIME = 0`. Sin GBM/EGL en este crate;
+  cursor, flip asíncrono, modifiers, PRIME/dma-buf, syncobj y leases no se
+  modelan.
+- Sin eventos de page flip ni vsync real en el mock; `WAIT_VBLANK` no espera. El
+  glue de `kernel` implementa la cola `drm_event_vblank` y `read`/`poll`.

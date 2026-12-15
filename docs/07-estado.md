@@ -8,8 +8,8 @@ F4.1 M3 (DRM/KMS): vocabulario uAPI x86_64 y `MockDrm` implementados y
 testeados en host. F4.2 core (entrada): cola evdev acotada, batching por
 `SYN_REPORT`, modifiers, keymap US y tests de host. F4.3 core (compositor):
 ventanas decoradas con z-order, damage parcial, `Terminal`, `Editor`, `Monitor`,
-`draw_text` y copia al dumb buffer probados en host. Total: 78 tests unitarios +
-25 de integración = 103 tests. Es un crate puro, sin I/O ni aceleración.
+`draw_text` y copia al dumb buffer probados en host. Total: 81 tests unitarios +
+25 de integración = 106 tests. Es un crate puro, sin I/O ni aceleración.
 
 Implementado:
 
@@ -24,10 +24,12 @@ Implementado:
 - `Rect` con `intersect`, `union`, `contains` y `area`;
 - `DamageTracker`/`DamageList` con merge de intersecciones y tope de 16
   rectángulos;
-- `drm`: números ioctl x86_64, structs `repr(C)` de versión/auth/caps,
-  recursos, framebuffers, dumb, page flip, vblank y leases; `DrmDevice` y
-  `MockDrm` con pitch a 64, tablas de handles/fbs, SETCRTC, flip síncrono y
-  errores tipados;
+- `drm`: números ioctl x86_64 (core y extendidos), structs `repr(C)` de
+  versión/auth/caps, recursos, framebuffers, dumb, page flip, vblank, leases,
+  `uapi/extended.rs` (GEM/PRIME, client caps/name, planos, propiedades/blobs,
+  `MODE_ATOMIC`, eventos); `DrmDevice` y `MockDrm` con pitch a 64, tablas de
+  handles/fbs, SETCRTC, flip síncrono, `ADDFB2` XRGB8888/ARGB8888,
+  `DRM_CAP_PRIME=0` y errores tipados;
 - `InputEvent`, `EventType`, subconjunto de key codes y `Modifiers`;
 - `EventQueue` acotada (256), `EventRecord` con `who`, `push`/`pop`/`read` por
   lotes, overflow con `SYN_DROPPED` sintético y tracking de Shift/Ctrl/Alt/Caps;
@@ -43,26 +45,24 @@ Implementado:
 - `Editor` multilínea con inserción, borrado, newline y cursores;
 - `Monitor` de líneas de contador y `copy_screen_to` con stride para el dumb.
 
-Placeholders o pendiente:
+Placeholders o pendiente en este crate (el glue real vive en `kernel`):
 
-- glue de consola en `kernel-boot`/`kernel`: tomar el `Framebuffer` GOP, mapear
-  el buffer, crear `TextGrid` en un `static` y llamar a `render`;
-- glue de `card0`: registro char, dispatch ioctl, `copy_from_user`/`to_user`,
-  VMA y permisos root;
-- driver virtio-gpu 2D, DMA con liberación y presentación real;
-- eventos de page flip y vsync;
-- backend real de entrada (virtio-input/USB HID): el protocolo está en
-  `kernel-drivers::virtio_input`, pero faltan el glue de colas/DMA, el char
-  `/dev/input/event0` (`read` de 24 B, `poll`, `EVIOCGNAME`, `EVIOCGBIT`) y
-  libinput (userland);
+- glue de consola en `kernel-boot`/`kernel`: el `fbcon` ya usa `TextGrid` y
+  `FbSurface`; falta ampliar colores/SGR y escalado en este crate;
+- driver DRM real (`card0`/`renderD128`), ioctl dispatch, copias de usuario y
+  VMA: implementados en `kernel/src/drm/` sobre estos números/structs;
+- driver virtio-gpu 2D y presentación real: en `kernel/src/virtio_gpu.rs` y
+  `kernel/src/drm/virtio.rs`;
+- eventos de page flip/vblank: el glue de `kernel` ya usa `DrmEventVblank`;
+- backend real de entrada (virtio-input/USB HID): el glue y los ioctls viven en
+  `kernel/src/input/`; libinput (userland) sigue fuera;
 - Wayland/wlroots o protocolo propio;
-- render con Mesa llvmpipe.
+- render con Mesa llvmpipe (depende del kernel/userland, no de este crate).
 
-Límites de entrada (F4.2 core): no hay semántica de dispositivos relativos o
-absolutos, ni LEDs, ni temporizadores de repetición, ni capa evdev de ioctls.
-La cola y el keymap son puros; el timer de repeat, el registro del char device y
-`copy_to_user` pertenecen al kernel. El detalle del glue exacto está en
-[`tecnica/03-input-evdev.md`](tecnica/03-input-evdev.md) §7.5.
+Límites de entrada (F4.2 core): este crate solo aporta `InputEvent`,
+`EventQueue`, keymap y modifiers; no hay semántica rel/abs, LEDs ni timer de
+repetición. La capa evdev (`EVIOC*`, grab, reloj, reenvío de eventos) está en
+`kernel/src/input/` y se documenta en `kernel/docs/tecnica/11-input-evdev.md`.
 
 `Compositor::render` limpia solo los rectángulos dañados y repinta las ventanas
 recortadas a cada uno; el backend recibe esa lista y decide qué copiar. El

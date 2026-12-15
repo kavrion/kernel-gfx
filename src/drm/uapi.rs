@@ -537,5 +537,8 @@ pub struct DrmModeRevokeLease {
     pub lessee_id: u32,
 }
 
+mod extended;
+pub use extended::*;
+
 #[cfg(test)]
 mod tests;

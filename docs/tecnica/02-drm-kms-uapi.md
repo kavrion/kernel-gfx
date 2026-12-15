@@ -7,12 +7,18 @@ Parte de la [documentación técnica](../tecnica.md) de kernel-gfx.
 La uAPI se implementa para x86_64 Linux en `src/drm/`:
 
 - `ioctl.rs`: codificación `_IOC` (dirección, tipo `'d'`, número y tamaño) y
-  números de request.
+  números de request (incluidos GET_UNIQUE/SET_UNIQUE, GEM_CLOSE/FLINK/OPEN,
+  PRIME, client caps/name, DIRTYFB, planos, propiedades/blobs, OBJ_*, ATOMIC,
+  GETFB2 y los no soportados SYNCOBJ_CREATE/leases) con `SUPPORTED_IOCTLS`.
 - `uapi.rs`: structs `repr(C)` con el mismo orden, padding y tamaño que
-  `include/uapi/drm/drm.h` y `drm_mode.h`.
+  `include/uapi/drm/drm.h` y `drm_mode.h`; `uapi/extended.rs` añade
+  `DrmModeAtomic`, `DrmModeGetPlane`/`SetPlane`, `DrmModeGetProperty`/blobs,
+  `DrmSetClientName`, `DrmPrimeHandle`, `DrmModeFbDirtyCmd` y
+  `DrmEvent`/`DrmEventVblank` con sus constantes de flags/objetos/eventos.
 - `mock.rs` + `mock/device.rs`: `MockDrm`, estado del dispositivo e
   implementación de `DrmDevice`.
-- `drm.rs`: errores, versión del driver, límites, tipos de alto nivel y trait.
+- `drm.rs`: errores (`AccessDenied`, `OperationNotSupported` incluidos),
+  versión del driver, límites, tipos de alto nivel y trait.
 
 Los punteros de usuario son `u64`; este crate no los dereferencia. El
 `copy_from_user`/`copy_to_user`, el registro del char device y la VMA viven en
@@ -39,25 +45,41 @@ Los punteros de usuario son `u64`; este crate no los dereferencia. El
 | `MODE_PAGE_FLIP` | `0xc01864b0` | `DrmModeCrtcPageFlip` | 24 |
 | `WAIT_VBLANK` | `0xc018643a` | `DrmWaitVblankRequest`/`Reply` | 16/24 |
 
+`drm/ioctl.rs` añade además los números (calculados con `size_of` de su struct,
+sin repetir aquí la tabla) de `GET_UNIQUE`/`SET_UNIQUE` (alias `DROP_UNIQUE`),
+`GEM_CLOSE`/`GEM_FLINK`/`GEM_OPEN`, `PRIME_HANDLE_TO_FD`/`PRIME_FD_TO_HANDLE`,
+`SET_CLIENT_CAP`/`GET_CLIENT_CAP` (extensión Kavrion), `SET_CLIENT_NAME`,
+`MODE_DIRTYFB`, `MODE_GETPLANERESOURCES`/`MODE_GETPLANE`/`MODE_SETPLANE`,
+`MODE_GETPROPERTY`/`MODE_GETPROPBLOB`/`MODE_CREATEPROPBLOB`/
+`MODE_DESTROYPROPBLOB`, `MODE_OBJ_GETPROPERTIES`/`MODE_OBJ_SETPROPERTY`,
+`MODE_SETPROPERTY`, `MODE_ATOMIC` y los no soportados `SYNCOBJ_CREATE` y
+leases; `SUPPORTED_IOCTLS` lista los que el contrato declara implementados.
+
 `DrmModeModeInfo` mide 68 bytes y `DrmModeCrtcPageFlip` incluye el `reserved`
-explícito en offset 12. `PageFlip` conserva la API original de cuatro campos;
+explícito en offset 12. `DrmModeAtomic` mide 64 bytes y `DrmEventVblank` 32.
+`PageFlip` conserva la API original de cuatro campos;
 el hueco de offset 12 es padding implícito, por lo que también mide 24 bytes.
 Los structs de leases miden 24 (`create`), 16 (`list`), 16 (`get`) y 4
 (`revoke`) y se declaran, pero responden `ENOTTY`.
 
 Las direcciones se comprueban en tests: `GET_MAGIC` es `_IOR`, `AUTH_MAGIC` es
-`_IOW`, `SET_MASTER`/`DROP_MASTER` son `_IO` y el resto de la tabla es `_IOWR`.
-Cada constante se valida contra `size_of` de su struct, además de contra el
-número conocido de las cabeceras Linux.
+`_IOW`, `SET_MASTER`/`DROP_MASTER` son `_IO`, `SET_UNIQUE`/`GEM_CLOSE`/
+`SET_CLIENT_CAP`/`PRIME_*` son `_IOW` o `_IOWR` según el struct y el resto de
+la tabla es `_IOWR`. Cada constante se valida contra `size_of` de su struct,
+además de contra el número conocido de las cabeceras Linux.
 
 ## 6.3 Límites y validación
 
 - Dumb: `pitch = align_up(width * 4, 64)`, ancho/alto 1..=4096, pitch máximo
   16384, presupuesto total 64 MiB, 64 handles y 64 framebuffers.
-- Formato único `DRM_FORMAT_XRGB8888` de 32 bpp; `ADDFB` legacy acepta
-  `bpp = 32` y `depth = 24` o `32`.
+- Formatos `DRM_FORMAT_XRGB8888` y `DRM_FORMAT_ARGB8888` de 32 bpp; `ADDFB`
+  legacy sigue usando XRGB8888 y acepta `bpp = 32` y `depth = 24` o `32`;
+  `ADDFB2` acepta ambos formatos.
 - `ADDFB2` exige un solo plano, sin offsets, sin modificadores, `fb_id = 0` y
   pitch/dimensiones iguales al dumb buffer.
+- `GET_CAP`: `DRM_CAP_DUMB_BUFFER = 1`, `DRM_CAP_DUMB_PREFERRED_DEPTH = 24`;
+  `DRM_CAP_PRIME = 0` (dma-buf no soportado), al igual que async flip, cursor,
+  ADDFB2 modifiers, syncobj y leases. Una capability desconocida da `EINVAL`.
 - `SETCRTC` exige CRTC/connector/fb válidos, modo del connector, `x = y = 0` y
   fb del tamaño del modo. `fb_id = 0` desactiva el CRTC.
 - `RMFB` falla con `EBUSY` si el fb está en scanout; `DESTROY_DUMB` falla con
@@ -81,7 +103,7 @@ Helpers de host, fuera de la uAPI: `dumb_bytes`/`dumb_bytes_mut`, `map_count`,
 `vblank_sequence`, `is_master`, `dumb_count`, `fb_count` y `max_total_bytes`.
 
 Errores: `DrmError` es `repr(i32)` y expone `errno()`: `ENOENT`, `ENOMEM`,
-`EBUSY`, `EINVAL`, `ENOTTY` y `ENOSPC`.
+`EBUSY`, `EINVAL`, `ENOTTY`, `ENOSPC`, `EACCES` y `EOPNOTSUPP`.
 
 ## 6.5 Integración con `/dev/dri/card0`
 
@@ -92,5 +114,9 @@ root, validar `is_supported(request)`, copiar el struct completo, llamar al
 la capa VMA traduce a una `MAP_SHARED` RW y NX sobre el buffer DMA del kernel;
 en x86/QEMU la coherencia es de hardware y los hooks de sync son no-op.
 Con ese glue queda cubierto el camino libdrm de `kmscube`/`modedb` para dumb
-buffers, `AddFB`/`AddFB2`, `SetCrtc` y flip síncrono. No hay `renderD128`,
-GBM, EGL, atomic, planos, eventos de flip ni PRIME/dma-buf.
+buffers, `AddFB`/`AddFB2`, `SetCrtc` y flip síncrono. El glue real de `kernel`
+(`src/drm/`) implementa además `renderD128` no master, GEM FLINK/OPEN/CLOSE,
+propiedades/blobs, plano primario, `MODE_ATOMIC` con validación coherente y
+`PAGE_FLIP` con eventos `drm_event_vblank`; PRIME responde `EOPNOTSUPP` y
+`DRM_CAP_PRIME=0`. Este crate no implementa GBM/EGL ni sincronización GPU;
+cursor, flip asíncrono, modifiers y syncobj siguen fuera.

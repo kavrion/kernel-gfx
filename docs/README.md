@@ -109,13 +109,13 @@ El README raíz es un índice breve. El contenido que alojaba está en:
 | `fb_surface` | [`fb_surface.rs`](../src/fb_surface.rs) | Blitting de glifos, cursor y scroll de banda | `FbSurface`, `CURSOR_HEIGHT` | 0 (cubierto por integración) |
 | `rect` | [`rect.rs`](../src/rect.rs) | Rectángulos enteros con intersección, unión y contains | `Rect` | 4 |
 | `damage` | [`damage.rs`](../src/damage.rs) | Coalescencia de rectángulos sucios y snapshot por frame | `DamageTracker`, `DamageList`, `MAX_DAMAGE_RECTS` | 4 |
-| `drm` | [`drm.rs`](../src/drm.rs) + [`drm/`](../src/drm/) | Números ioctl x86_64, structs `repr(C)`, contrato de dispositivo y mock de dumb scanout | `DrmDevice`, `MockDrm`, `DrmError`, `DumbBuffer`, `KmsMode`, `PageFlip`, `DrmMode*`, `DRM_IOCTL_*` | 33 |
+| `drm` | [`drm.rs`](../src/drm.rs) + [`drm/`](../src/drm/) | Números ioctl x86_64, structs `repr(C)` (núcleo en `uapi.rs`, ampliaciones en `uapi/extended.rs`), contrato de dispositivo y mock de dumb scanout | `DrmDevice`, `MockDrm`, `DrmError`, `DumbBuffer`, `KmsMode`, `PageFlip`, `DrmMode*`, `DrmModeAtomic`, `DrmModeGetPlane`/`SetPlane`, `DrmModeGetProperty`/`GetBlob`, `DrmEventVblank`, `DRM_IOCTL_*` | 36 |
 | `input` | [`input.rs`](../src/input.rs) | Eventos evdev, tipos, key codes, modifiers, cola acotada con batching y keymap US | `InputEvent`, `EventType`, `EventQueue`, `EventRecord`, `key`, `Modifiers`, `ascii`, `key_action`, `KeyAction` | 3 + 7 integración |
 | `compositor` | [`compositor/`](../src/compositor/) | Surfaces, ventanas decoradas z-order, damage parcial, texto, terminal, editor y monitor | `Color`, `Surface`, `Window`, `WindowStyle`, `Compositor`, `Terminal`, `Editor`, `Monitor`, `draw_text` | 29 |
 
-Unitarios: **78**. Integración: **25** (`tests/text_renderer.rs` 9 +
+Unitarios: **81**. Integración: **25** (`tests/text_renderer.rs` 9 +
 `tests/fb_surface.rs` 5 + `tests/input_queue.rs` 7 + `tests/compositor.rs` 4).
-Total: **103 tests de host**.
+Total: **106 tests de host**.
 
 ## Contratos con el kernel y reglas de dependencia
 
@@ -143,14 +143,33 @@ Contratos que no deben romperse:
 - `DRM_IOCTL_*` codifica `_IOC` para x86_64 y se valida contra el tamaño de su
   struct en tests. Los structs `repr(C)` de `drm::uapi` replican
   `drm.h`/`drm_mode.h` (punteros como `u64`); no se dereferencian.
+  `drm::uapi::extended` añade las estructuras y constantes extendidas:
+  `DrmPrimeHandle`, `DrmSetClientName`, `DrmModeFbDirtyCmd`/`DrmClipRect`,
+  `DrmModePropertyEnum`/`DrmModeGetProperty`/`DrmModeConnectorSetProperty`,
+  `DrmModeGetBlob`/`CreateBlob`/`DestroyBlob`, `DrmModeGetPlaneRes`/`GetPlane`/
+  `SetPlane`, `DrmModeObjGetProperties`/`ObjSetProperty`, `DrmModeAtomic`,
+  `DrmEvent`/`DrmEventVblank` y flags de cliente/atomic/propiedad/objeto/evento
+  (`DRM_CLIENT_CAP_*`, `DRM_MODE_ATOMIC_*`, `DRM_MODE_PROP_*`,
+  `DRM_MODE_OBJECT_*`, `DRM_EVENT_*`).
+- `drm/ioctl.rs` añade los números de GET_UNIQUE/SET_UNIQUE (alias DROP_UNIQUE),
+  GEM_CLOSE/FLINK/OPEN, PRIME_HANDLE_TO_FD/PRIME_FD_TO_HANDLE, SET/GET_CLIENT_CAP,
+  SET_CLIENT_NAME, MODE_DIRTYFB, GETPLANERESOURCES/GETPLANE/SETPLANE,
+  GETPROPERTY/GETPROPBLOB/CREATEPROPBLOB/DESTROYPROPBLOB,
+  OBJ_GETPROPERTIES/OBJ_SETPROPERTY, MODE_ATOMIC, GETFB2 y los no soportados
+  SYNCOBJ_CREATE/leases; `SUPPORTED_IOCTLS` lista los implementados por el
+  contrato.
 - `DrmDevice` separa el contrato del driver: versión/caps, master/auth,
   recursos, CRTC/encoder/connector, dumb, framebuffers, SETCRTC, page flip y
   vblank. Los métodos nuevos tienen default `ENOTTY` para no romper
-  implementaciones antiguas.
+  implementaciones antiguas; los ioctls extendidos (planos, propiedades,
+  atomic, eventos, GEM/PRIME) no añaden métodos nuevos al trait en esta fase.
 - `MockDrm` exige pitch alineado a 64, 4096x4096 máximo, 64 MiB de presupuesto,
-  handles/fbs acotados, XRGB8888 y validación de SETCRTC. Devuelve `DrmError`
-  con errno (`EINVAL`, `ENOENT`, `ENOSPC`, `ENOMEM`, `EBUSY`, `ENOTTY`).
-  `DESTROY_DUMB`/`RMFB` responden `EBUSY` mientras haya mappings o scanout.
+  handles/fbs acotados, XRGB8888/ARGB8888 en `ADDFB2`, y validación de SETCRTC.
+  Devuelve `DrmError` con errno (`EINVAL`, `ENOENT`, `ENOSPC`, `ENOMEM`, `EBUSY`,
+  `ENOTTY`, `EACCES`, `EOPNOTSUPP`). `get_cap(DRM_CAP_PRIME)` devuelve `0`
+  (dma-buf no soportado); `DRM_CAP_DUMB_BUFFER=1` y
+  `DRM_CAP_DUMB_PREFERRED_DEPTH=24`. `DESTROY_DUMB`/`RMFB` responden `EBUSY`
+  mientras haya mappings o scanout.
 - `InputEvent` replica `struct input_event` (24 bytes) y es el formato de
   intercambio; el origen real (virtio-input, USB HID) no pertenece a este
   crate. `EventQueue` tiene capacidad 256 y almacena `EventRecord` con `who`;
@@ -189,10 +208,10 @@ Integración con `kernel`:
   `render`/`scroll_up`.
 - No hay driver DRM, char device `card0`, VMA de dispositivo, ioctl dispatch,
   virtio-gpu ni backend de presentación en este repo. El mock define el
-  contrato; el glue vive en `kernel`/`kernel-drivers`.
-- `/dev/dri/card0` será `226:0`, solo root, sin `renderD128`. `MAP_DUMB`
-  devuelve un offset que la capa VMA traduce a `MAP_SHARED` RW/NX sobre el
-  buffer DMA del kernel; no se aceptan páginas de usuario.
+  contrato; el glue y los drivers viven en `kernel`/`kernel-drivers` (allí
+  `card0`/`renderD128` usan estos números y structs).
+- `MAP_DUMB` devuelve un offset que la capa VMA traduce a `MAP_SHARED` RW/NX
+  sobre el buffer DMA del kernel; no se aceptan páginas de usuario.
 - `lib.rs` declara `#![forbid(unsafe_code)]`; no hay excepciones.
 
 Reglas de dependencia:
@@ -243,9 +262,10 @@ bash repos/kernel-tests/qemu/matrix-smoke.sh
 | `boot-smoke.sh` | Arranque, framebuffer y consola | Comprueba que el framebuffer de arranque está disponible |
 | `matrix-smoke.sh` | Matriz completa, incluido screenshot | Orquesta el arranque y la comprobación de píxeles |
 
-No hay smoke de compositor, DRM/KMS, texto ni entrada porque esos backends aún
-no están conectados al kernel. Tampoco hay `benches/` ni `examples/` locales;
-los 103 tests son de host (unitarios + integración).
+Los smokes de compositor, DRM/KMS, texto y entrada viven en `kernel-tests`
+(aunque el compositor de este crate se valida con `compositor-smoke.py`). No hay
+`benches/` ni `examples/` locales; los 106 tests son de host (unitarios +
+integración).
 
 ## Límites, deuda y próximos pasos
 
@@ -256,12 +276,15 @@ Límites actuales:
   vocabulario y `MockDrm` están en este crate.
 - Sin virtio-gpu ni backend de presentación real. El page flip del mock es
   síncrono, sin eventos ni vsync; `WAIT_VBLANK` no duerme.
-- Sin GBM, atomic, planos, cursor, PRIME/dma-buf, syncobj ni leases operativas.
-- Sin backend real de entrada (virtio-input/USB HID): el protocolo ya está en
-  `kernel-drivers::virtio_input`, pero faltan la cola DMA, el char device
-  `/dev/input/event0` (`read` 24 B, `poll`, `EVIOCGNAME`, `EVIOCGBIT`), el
-  `copy_to_user` y libinput. Sin rel/abs, LEDs, timer de repeat ni ioctls evdev
-  en este crate.
+- Sin GBM, EGL ni drivers reales en este crate; el soporte de atomic/planos/
+  propiedades y eventos vblank se modela en la uAPI/mock y lo implementa el
+  glue de `kernel` (cursor, flip asíncrono, modifiers, PRIME/dma-buf, syncobj y
+  leases siguen fuera).
+- Sin backend real de entrada en este crate: el protocolo ya está en
+  `kernel-drivers::virtio_input` y el char device `/dev/input/event0`
+  (`read` 24 B, `poll`, `EVIOC*`, grab/reloj) vive en `kernel/src/input/`. Sin
+  rel/abs, LEDs, timer de repeat ni ioctls evdev en este crate; libinput no está
+  soportado.
 - Sin Wayland/wlroots ni protocolo propio de ventanas.
 - Sin Mesa llvmpipe/EGL ni render acelerado.
 - `Compositor::render` ya recorta por damage; no hay benchmark del compositor.
