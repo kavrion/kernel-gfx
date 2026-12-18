@@ -13,6 +13,8 @@ pub const DRM_PRIME_CAP_EXPORT: u64 = 0x2;
 /// `DRM_CLOEXEC`: close-on-exec requested for a PRIME dma-buf descriptor
 /// (same value as `O_CLOEXEC` on x86_64 Linux).
 pub const DRM_CLOEXEC: u32 = 0o2000000;
+/// `DRM_RDWR`: request a read/write PRIME dma-buf (same value as `O_RDWR`).
+pub const DRM_RDWR: u32 = 0o2;
 
 /// `DRM_CRTC_SEQUENCE_RELATIVE`: `CRTC_QUEUE_SEQUENCE` sequence is relative.
 pub const DRM_CRTC_SEQUENCE_RELATIVE: u32 = 0x1;
