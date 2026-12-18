@@ -10,6 +10,15 @@ pub const DRM_PRIME_CAP_IMPORT: u64 = 0x1;
 /// `DRM_PRIME_CAP_EXPORT`: PRIME export bit in [`DRM_CAP_PRIME`].
 pub const DRM_PRIME_CAP_EXPORT: u64 = 0x2;
 
+/// `DRM_CLOEXEC`: close-on-exec requested for a PRIME dma-buf descriptor
+/// (same value as `O_CLOEXEC` on x86_64 Linux).
+pub const DRM_CLOEXEC: u32 = 0o2000000;
+
+/// `DRM_CRTC_SEQUENCE_RELATIVE`: `CRTC_QUEUE_SEQUENCE` sequence is relative.
+pub const DRM_CRTC_SEQUENCE_RELATIVE: u32 = 0x1;
+/// `DRM_CRTC_SEQUENCE_NEXT_ON_MISS`: use the next sequence on a miss.
+pub const DRM_CRTC_SEQUENCE_NEXT_ON_MISS: u32 = 0x2;
+
 /// `DRM_CLIENT_CAP_STEREO_3D`.
 pub const DRM_CLIENT_CAP_STEREO_3D: u64 = 1;
 /// `DRM_CLIENT_CAP_UNIVERSAL_PLANES`.
@@ -264,6 +273,34 @@ pub struct DrmModeObjSetProperty {
     pub obj_id: u32,
     pub obj_type: u32,
     pub pad: u32,
+}
+
+/// `struct drm_mode_closefb`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmModeCloseFb {
+    pub fb_id: u32,
+    pub pad: u32,
+}
+
+/// `struct drm_crtc_get_sequence` (`CRTC_GET_SEQUENCE`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmCrtcGetSequence {
+    pub crtc_id: u32,
+    pub active: u32,
+    pub sequence: u64,
+    pub sequence_ns: i64,
+}
+
+/// `struct drm_crtc_queue_sequence` (`CRTC_QUEUE_SEQUENCE`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmCrtcQueueSequence {
+    pub crtc_id: u32,
+    pub flags: u32,
+    pub sequence: u64,
+    pub user_data: u64,
 }
 
 /// `struct drm_mode_atomic`.

@@ -104,6 +104,10 @@ pub const DRM_IOCTL_SET_MASTER: u32 = io(0x1e);
 pub const DRM_IOCTL_DROP_MASTER: u32 = io(0x1f);
 /// `DRM_IOCTL_WAIT_VBLANK`; the C argument is a 24-byte union.
 pub const DRM_IOCTL_WAIT_VBLANK: u32 = iowr(0x3a, size_of::<DrmWaitVblankReply>());
+/// `DRM_IOCTL_CRTC_GET_SEQUENCE` (vblank sequence and timestamp).
+pub const DRM_IOCTL_CRTC_GET_SEQUENCE: u32 = iowr(0x3b, size_of::<DrmCrtcGetSequence>());
+/// `DRM_IOCTL_CRTC_QUEUE_SEQUENCE` (queued sequence event).
+pub const DRM_IOCTL_CRTC_QUEUE_SEQUENCE: u32 = iowr(0x3c, size_of::<DrmCrtcQueueSequence>());
 /// `DRM_IOCTL_PRIME_HANDLE_TO_FD`.
 pub const DRM_IOCTL_PRIME_HANDLE_TO_FD: u32 = iowr(0x2d, size_of::<DrmPrimeHandle>());
 /// `DRM_IOCTL_PRIME_FD_TO_HANDLE`.
@@ -173,6 +177,8 @@ pub const DRM_IOCTL_MODE_GET_LEASE: u32 = iowr(0xC8, size_of::<DrmModeGetLease>(
 pub const DRM_IOCTL_MODE_REVOKE_LEASE: u32 = iowr(0xC9, size_of::<DrmModeRevokeLease>());
 /// `DRM_IOCTL_MODE_GETFB2`.
 pub const DRM_IOCTL_MODE_GETFB2: u32 = iowr(0xCE, size_of::<DrmModeFbCmd2>());
+/// `DRM_IOCTL_MODE_CLOSEFB`; argument is `struct drm_mode_closefb`.
+pub const DRM_IOCTL_MODE_CLOSEFB: u32 = iowr(0xD0, size_of::<DrmModeCloseFb>());
 
 /// Requests implemented by the F4.1 mock device and the future card0 layer.
 pub const SUPPORTED_IOCTLS: &[u32] = &[
@@ -257,6 +263,8 @@ mod tests {
         assert_eq!(DRM_IOCTL_SET_MASTER, 0x0000_641e);
         assert_eq!(DRM_IOCTL_DROP_MASTER, 0x0000_641f);
         assert_eq!(DRM_IOCTL_WAIT_VBLANK, 0xc018_643a);
+        assert_eq!(DRM_IOCTL_CRTC_GET_SEQUENCE, 0xc018_643b);
+        assert_eq!(DRM_IOCTL_CRTC_QUEUE_SEQUENCE, 0xc018_643c);
         assert_eq!(DRM_IOCTL_SET_CLIENT_NAME, 0xc010_64d1);
         assert_eq!(DRM_IOCTL_GET_CLIENT_CAP, 0xc010_64d3);
     }
@@ -294,6 +302,7 @@ mod tests {
         assert_eq!(DRM_IOCTL_MODE_GET_LEASE, 0xc010_64c8);
         assert_eq!(DRM_IOCTL_MODE_REVOKE_LEASE, 0xc004_64c9);
         assert_eq!(DRM_IOCTL_MODE_GETFB2, 0xc068_64ce);
+        assert_eq!(DRM_IOCTL_MODE_CLOSEFB, 0xc008_64d0);
         assert_eq!(DRM_IOCTL_PRIME_HANDLE_TO_FD, 0xc00c_642d);
         assert_eq!(DRM_IOCTL_PRIME_FD_TO_HANDLE, 0xc00c_642e);
     }
@@ -312,6 +321,11 @@ mod tests {
             (DRM_IOCTL_SET_CLIENT_CAP, size_of::<DrmSetClientCap>()),
             (DRM_IOCTL_AUTH_MAGIC, size_of::<DrmAuth>()),
             (DRM_IOCTL_WAIT_VBLANK, size_of::<DrmWaitVblankReply>()),
+            (DRM_IOCTL_CRTC_GET_SEQUENCE, size_of::<DrmCrtcGetSequence>()),
+            (
+                DRM_IOCTL_CRTC_QUEUE_SEQUENCE,
+                size_of::<DrmCrtcQueueSequence>(),
+            ),
             (DRM_IOCTL_MODE_GETRESOURCES, size_of::<DrmModeCardRes>()),
             (DRM_IOCTL_MODE_GETCRTC, size_of::<DrmModeCrtc>()),
             (DRM_IOCTL_MODE_SETCRTC, size_of::<DrmModeCrtc>()),
@@ -371,6 +385,7 @@ mod tests {
             (DRM_IOCTL_MODE_GET_LEASE, size_of::<DrmModeGetLease>()),
             (DRM_IOCTL_MODE_REVOKE_LEASE, size_of::<DrmModeRevokeLease>()),
             (DRM_IOCTL_MODE_GETFB2, size_of::<DrmModeFbCmd2>()),
+            (DRM_IOCTL_MODE_CLOSEFB, size_of::<DrmModeCloseFb>()),
         ];
         for (request, size) in cases {
             assert_eq!(ioc_type(request), DRM_IOCTL_BASE, "request {request:#x}");

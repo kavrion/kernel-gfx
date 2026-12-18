@@ -10,9 +10,9 @@ Los punteros de usuario se modelan como `u64`; este crate nunca los dereferencia
 |---|---|---|
 | Identidad | `VERSION`, `GET_CAP`, `GET_MAGIC`, `AUTH_MAGIC`, `SET_MASTER`, `DROP_MASTER` | Implementado; master es no-op root-only |
 | Recursos | `MODE_GETRESOURCES`, `MODE_GETCRTC`, `MODE_GETENCODER`, `MODE_GETCONNECTOR` | Implementado con arrays de dos llamadas |
-| Framebuffers | `MODE_GETFB`, `MODE_ADDFB`, `MODE_GETFB2`, `MODE_ADDFB2`, `MODE_RMFB` | Solo XRGB8888 de 32 bpp |
+| Framebuffers | `MODE_GETFB`, `MODE_ADDFB`, `MODE_GETFB2`, `MODE_ADDFB2`, `MODE_RMFB`, `MODE_CLOSEFB` | Solo XRGB8888/ARGB8888 de 32 bpp |
 | Dumb | `MODE_CREATE_DUMB`, `MODE_MAP_DUMB`, `MODE_DESTROY_DUMB` | Pitch alineado a 64; 4096x4096 máximo |
-| Presentación | `MODE_SETCRTC`, `MODE_PAGE_FLIP`, `WAIT_VBLANK` | SETCRTC validado; flip síncrono; vblank es stub inmediato |
+| Presentación | `MODE_SETCRTC`, `MODE_PAGE_FLIP`, `WAIT_VBLANK`, `CRTC_GET_SEQUENCE` | SETCRTC validado; flip síncrono; vblank y secuencia inmediatos |
 
 Límites del dispositivo mock:
 

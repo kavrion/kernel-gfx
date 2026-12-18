@@ -52,7 +52,8 @@ sin repetir aquí la tabla) de `GET_UNIQUE`/`SET_UNIQUE` (alias `DROP_UNIQUE`),
 `MODE_DIRTYFB`, `MODE_GETPLANERESOURCES`/`MODE_GETPLANE`/`MODE_SETPLANE`,
 `MODE_GETPROPERTY`/`MODE_GETPROPBLOB`/`MODE_CREATEPROPBLOB`/
 `MODE_DESTROYPROPBLOB`, `MODE_OBJ_GETPROPERTIES`/`MODE_OBJ_SETPROPERTY`,
-`MODE_SETPROPERTY`, `MODE_ATOMIC` y los no soportados `SYNCOBJ_CREATE` y
+`MODE_SETPROPERTY`, `MODE_ATOMIC`, `CRTC_GET_SEQUENCE`,
+`CRTC_QUEUE_SEQUENCE`, `MODE_CLOSEFB` y los no soportados `SYNCOBJ_CREATE` y
 leases; `SUPPORTED_IOCTLS` lista los que el contrato declara implementados.
 
 `DrmModeModeInfo` mide 68 bytes y `DrmModeCrtcPageFlip` incluye el `reserved`
@@ -78,8 +79,10 @@ además de contra el número conocido de las cabeceras Linux.
 - `ADDFB2` exige un solo plano, sin offsets, sin modificadores, `fb_id = 0` y
   pitch/dimensiones iguales al dumb buffer.
 - `GET_CAP`: `DRM_CAP_DUMB_BUFFER = 1`, `DRM_CAP_DUMB_PREFERRED_DEPTH = 24`;
-  `DRM_CAP_PRIME = 0` (dma-buf no soportado), al igual que async flip, cursor,
-  ADDFB2 modifiers, syncobj y leases. Una capability desconocida da `EINVAL`.
+  el mock declara `DRM_CAP_PRIME = 0` (el backend real de `kernel` anuncia
+  `DRM_PRIME_CAP_IMPORT | DRM_PRIME_CAP_EXPORT`), al igual que async flip,
+  cursor, ADDFB2 modifiers, syncobj y leases. Una capability desconocida da
+  `EINVAL`.
 - `SETCRTC` exige CRTC/connector/fb válidos, modo del connector, `x = y = 0` y
   fb del tamaño del modo. `fb_id = 0` desactiva el CRTC.
 - `RMFB` falla con `EBUSY` si el fb está en scanout; `DESTROY_DUMB` falla con
@@ -116,7 +119,8 @@ en x86/QEMU la coherencia es de hardware y los hooks de sync son no-op.
 Con ese glue queda cubierto el camino libdrm de `kmscube`/`modedb` para dumb
 buffers, `AddFB`/`AddFB2`, `SetCrtc` y flip síncrono. El glue real de `kernel`
 (`src/drm/`) implementa además `renderD128` no master, GEM FLINK/OPEN/CLOSE,
-propiedades/blobs, plano primario, `MODE_ATOMIC` con validación coherente y
-`PAGE_FLIP` con eventos `drm_event_vblank`; PRIME responde `EOPNOTSUPP` y
-`DRM_CAP_PRIME=0`. Este crate no implementa GBM/EGL ni sincronización GPU;
-cursor, flip asíncrono, modifiers y syncobj siguen fuera.
+PRIME/dma-buf con fds reales (`DRM_CAP_PRIME=IMPORT|EXPORT`), propiedades/blobs,
+plano primario, `MODE_ATOMIC` con validación coherente, `MODE_CLOSEFB`,
+`CRTC_GET_SEQUENCE`, `LIST_LESSEES` vacío y `PAGE_FLIP` con eventos
+`drm_event_vblank`. Este crate no implementa GBM/EGL ni sincronización GPU;
+cursor, flip asíncrono, modifiers, syncobj y leases operativas siguen fuera.
