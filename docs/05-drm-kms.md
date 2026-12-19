@@ -89,3 +89,24 @@ El crate es puro; el glue vive en `kernel`/`kernel-drivers` y debe:
    llamar al dispositivo; el mock solo mantiene el flag.
 8. Mantener el fallback: si no hay virtio-gpu o el probe falla, no se crea
    `card0` y la consola GOP sigue siendo la salida de arranque.
+
+## Extensiones de escritorio (2026-12-19)
+
+La uAPI pura incorpora los bloques que necesita una sesión Wayland genérica:
+
+- **Presupuesto dumb:** `DRM_MAX_DUMB_BYTES` sube a 256 MiB por dispositivo
+  para dar cabida a doble buffer 4K; el límite geométrico sigue en 4096x4096.
+- **Syncobj:** structs `DrmSyncobjCreate/Destroy/Handle/Transfer/Wait/
+  TimelineWait/Eventfd/Array/TimelineArray` y números de ioctl
+  `SYNCOBJ_{CREATE,DESTROY,HANDLE_TO_FD,FD_TO_HANDLE,WAIT,RESET,SIGNAL,
+  TIMELINE_WAIT,QUERY,TRANSFER,TIMELINE_SIGNAL,EVENTFD}` con tamaños x86_64
+  comprobados mediante `size_of`/`offset_of!`.
+- **Evento de secuencia:** `DrmEventCrtcSequence` (32 B) y
+  `CRTC_QUEUE_SEQUENCE` completan el vocabulario de vblank/secuencia.
+- **Formatos/EDID:** `DRM_FORMAT_MOD_LINEAR`, conectores `UNKNOWN`,
+  `DISPLAYPORT`, `HDMIA` y `eDP` además de `VIRTUAL`.
+- **Gamma legacy:** `DrmModeCrtcLut` (32 B) con ioctls
+  `MODE_GETGAMMA` (0xA4) y `MODE_SETGAMMA` (0xA5).
+
+Las extensiones son genéricas: no incluyen políticas de compositor ni
+constantes específicas de un escritorio.

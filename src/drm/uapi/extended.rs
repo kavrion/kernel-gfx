@@ -143,6 +143,17 @@ pub struct DrmSetClientName {
     pub name: u64,
 }
 
+/// `struct drm_mode_crtc_lut` (`MODE_GETGAMMA`/`MODE_SETGAMMA`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmModeCrtcLut {
+    pub crtc_id: u32,
+    pub gamma_size: u32,
+    pub red: u64,
+    pub green: u64,
+    pub blue: u64,
+}
+
 /// `struct drm_mode_fb_dirty_cmd`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -343,4 +354,136 @@ pub struct DrmEventVblank {
     pub tv_usec: u32,
     pub sequence: u32,
     pub crtc_id: u32,
+}
+
+/// `struct drm_event_crtc_sequence` (`CRTC_QUEUE_SEQUENCE` completion).
+///
+/// Layout on x86_64: event header (8), `user_data` (8), `time_ns` (8) and
+/// `sequence` (8), 32 bytes total. It shares the wire size of
+/// [`DrmEventVblank`] but the tail fields are 64-bit values.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmEventCrtcSequence {
+    pub type_: u32,
+    pub length: u32,
+    pub user_data: u64,
+    pub time_ns: i64,
+    pub sequence: u64,
+}
+
+/// `DRM_SYNCOBJ_CREATE_SIGNALED`: create the syncobj already signaled.
+pub const DRM_SYNCOBJ_CREATE_SIGNALED: u32 = 1;
+/// `DRM_SYNCOBJ_FD_TO_HANDLE_FLAGS_IMPORT_SYNC_FILE`.
+pub const DRM_SYNCOBJ_FD_TO_HANDLE_FLAGS_IMPORT_SYNC_FILE: u32 = 1;
+/// `DRM_SYNCOBJ_FD_TO_HANDLE_FLAGS_TIMELINE`.
+pub const DRM_SYNCOBJ_FD_TO_HANDLE_FLAGS_TIMELINE: u32 = 2;
+/// `DRM_SYNCOBJ_HANDLE_TO_FD_FLAGS_EXPORT_SYNC_FILE`.
+pub const DRM_SYNCOBJ_HANDLE_TO_FD_FLAGS_EXPORT_SYNC_FILE: u32 = 1;
+/// `DRM_SYNCOBJ_HANDLE_TO_FD_FLAGS_TIMELINE`.
+pub const DRM_SYNCOBJ_HANDLE_TO_FD_FLAGS_TIMELINE: u32 = 2;
+/// `DRM_SYNCOBJ_WAIT_FLAGS_WAIT_ALL`.
+pub const DRM_SYNCOBJ_WAIT_FLAGS_WAIT_ALL: u32 = 1;
+/// `DRM_SYNCOBJ_WAIT_FLAGS_WAIT_FOR_SUBMIT`.
+pub const DRM_SYNCOBJ_WAIT_FLAGS_WAIT_FOR_SUBMIT: u32 = 2;
+/// `DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE`.
+pub const DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE: u32 = 4;
+/// `DRM_SYNCOBJ_WAIT_FLAGS_WAIT_DEADLINE`.
+pub const DRM_SYNCOBJ_WAIT_FLAGS_WAIT_DEADLINE: u32 = 8;
+/// `DRM_SYNCOBJ_QUERY_FLAGS_LAST_SUBMITTED`.
+pub const DRM_SYNCOBJ_QUERY_FLAGS_LAST_SUBMITTED: u32 = 1;
+
+/// `struct drm_syncobj_create`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmSyncobjCreate {
+    pub handle: u32,
+    pub flags: u32,
+}
+
+/// `struct drm_syncobj_destroy`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmSyncobjDestroy {
+    pub handle: u32,
+    pub pad: u32,
+}
+
+/// `struct drm_syncobj_handle`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmSyncobjHandle {
+    pub handle: u32,
+    pub flags: u32,
+    pub fd: i32,
+    pub pad: u32,
+    pub point: u64,
+}
+
+/// `struct drm_syncobj_transfer`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmSyncobjTransfer {
+    pub src_handle: u32,
+    pub dst_handle: u32,
+    pub src_point: u64,
+    pub dst_point: u64,
+    pub flags: u32,
+    pub pad: u32,
+}
+
+/// `struct drm_syncobj_wait`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmSyncobjWait {
+    pub handles: u64,
+    pub timeout_nsec: i64,
+    pub count_handles: u32,
+    pub flags: u32,
+    pub first_signaled: u32,
+    pub pad: u32,
+    pub deadline_nsec: u64,
+}
+
+/// `struct drm_syncobj_timeline_wait`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmSyncobjTimelineWait {
+    pub handles: u64,
+    pub points: u64,
+    pub timeout_nsec: i64,
+    pub count_handles: u32,
+    pub flags: u32,
+    pub first_signaled: u32,
+    pub pad: u32,
+    pub deadline_nsec: u64,
+}
+
+/// `struct drm_syncobj_eventfd`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmSyncobjEventfd {
+    pub handle: u32,
+    pub flags: u32,
+    pub point: u64,
+    pub fd: i32,
+    pub pad: u32,
+}
+
+/// `struct drm_syncobj_array`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmSyncobjArray {
+    pub handles: u64,
+    pub count_handles: u32,
+    pub pad: u32,
+}
+
+/// `struct drm_syncobj_timeline_array`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DrmSyncobjTimelineArray {
+    pub handles: u64,
+    pub points: u64,
+    pub count_handles: u32,
+    pub flags: u32,
 }

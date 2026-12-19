@@ -33,8 +33,9 @@ pub const DRM_MAX_DUMB_HEIGHT: u32 = 4096;
 pub const DRM_DUMB_PITCH_ALIGN: u32 = 64;
 /// Maximum pitch for a 4096-pixel-wide 32 bpp buffer.
 pub const DRM_MAX_DUMB_PITCH: u32 = 16384;
-/// Total dumb-buffer budget (the kernel heap is a 64 MiB arena).
-pub const DRM_MAX_DUMB_BYTES: u64 = 64 * 1024 * 1024;
+/// Total dumb-buffer budget per device (256 MiB, above the historical 64 MiB
+/// limit so a 4K double-buffered compositor fits in dumb buffers).
+pub const DRM_MAX_DUMB_BYTES: u64 = 256 * 1024 * 1024;
 /// Maximum live dumb handles per file.
 pub const DRM_MAX_DUMB_HANDLES: usize = 64;
 /// Maximum live framebuffers per file.
