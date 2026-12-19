@@ -102,6 +102,11 @@ pub const DRM_MODE_ATOMIC_FLAGS: u32 = DRM_MODE_PAGE_FLIP_EVENT
     | DRM_MODE_ATOMIC_NONBLOCK
     | DRM_MODE_ATOMIC_ALLOW_MODESET;
 
+/// `DRM_MODE_FB_INTERLACED`: interlaced framebuffer (unsupported).
+pub const DRM_MODE_FB_INTERLACED: u32 = 0x1;
+/// `DRM_MODE_FB_MODIFIERS`: `modifier[]` in `drm_mode_fb_cmd2` is valid.
+pub const DRM_MODE_FB_MODIFIERS: u32 = 0x2;
+
 /// `DRM_MODE_FB_DIRTY_ANNOTATE_COPY`.
 pub const DRM_MODE_FB_DIRTY_ANNOTATE_COPY: u32 = 0x01;
 /// `DRM_MODE_FB_DIRTY_ANNOTATE_FILL`.

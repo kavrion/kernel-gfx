@@ -77,7 +77,11 @@ además de contra el número conocido de las cabeceras Linux.
   legacy sigue usando XRGB8888 y acepta `bpp = 32` y `depth = 24` o `32`;
   `ADDFB2` acepta ambos formatos.
 - `ADDFB2` exige un solo plano, sin offsets, sin modificadores, `fb_id = 0` y
-  pitch/dimensiones iguales al dumb buffer.
+  pitch/dimensiones iguales al dumb buffer. La uAPI compartida define
+  `DRM_MODE_FB_INTERLACED` (0x1) y `DRM_MODE_FB_MODIFIERS` (0x2); el mock de
+  kernel-gfx rechaza cualquier `flags != 0`, mientras el backend real de
+  `kernel` acepta `DRM_MODE_FB_MODIFIERS` con `modifier = LINEAR (0)` e ignora
+  `modifier[]` cuando el flag no está.
 - `GET_CAP`: `DRM_CAP_DUMB_BUFFER = 1`, `DRM_CAP_DUMB_PREFERRED_DEPTH = 24`;
   el mock declara `DRM_CAP_PRIME = 0` (el backend real de `kernel` anuncia
   `DRM_PRIME_CAP_IMPORT | DRM_PRIME_CAP_EXPORT`), al igual que async flip,

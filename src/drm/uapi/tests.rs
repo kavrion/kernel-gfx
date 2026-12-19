@@ -355,6 +355,8 @@ fn property_atomic_and_event_constants_match_linux_headers() {
     assert_eq!(DRM_MODE_ATOMIC_TEST_ONLY, 0x100);
     assert_eq!(DRM_MODE_ATOMIC_NONBLOCK, 0x200);
     assert_eq!(DRM_MODE_ATOMIC_ALLOW_MODESET, 0x400);
+    assert_eq!(DRM_MODE_FB_INTERLACED, 0x1);
+    assert_eq!(DRM_MODE_FB_MODIFIERS, 0x2);
     assert_eq!(DRM_MODE_DPMS_ON, 0);
     assert_eq!(DRM_MODE_DPMS_OFF, 3);
     assert_eq!(DRM_EVENT_FLIP_COMPLETE, 2);
