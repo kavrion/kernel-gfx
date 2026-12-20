@@ -21,8 +21,8 @@ banda y respeta el stride. No hay benchmarks en este repo.
 
 ## 11. Testing
 
-78 tests unitarios en `#[cfg(test)]` dentro de cada módulo y 25 de integración
-en `tests/` (con `std` permitido). Total: **103**.
+81 tests unitarios en `#[cfg(test)]` dentro de cada módulo y 25 de integración
+en `tests/` (con `std` permitido). Total: **106**.
 
 | Módulo/fichero | Tests | Cubre |
 |---|---:|---|
@@ -42,16 +42,21 @@ de píxeles pertenecen a `kernel-tests`/`xtask`.
 
 ## 12. Limitaciones y próximos pasos
 
-- Sin driver DRM real, ioctl dispatch, VMA de dispositivo ni mapping de
-  framebuffer; `MockDrm` es solo el contrato probable en host.
-- Sin virtio-gpu ni backend de presentación; el flip es síncrono y no hay
-  eventos ni vsync real (WAIT_VBLANK no espera).
-- Sin GBM, atomic, planos, cursor, PRIME/dma-buf, syncobj ni leases operativas.
-- Sin backend real de entrada: el protocolo virtio-input está en
-  `kernel-drivers::virtio_input`, pero faltan la cola DMA, el char device
-  `/dev/input/event0`, `read`/`poll`/`EVIOCGNAME`/`EVIOCGBIT`, `copy_to_user` y
-  libinput. En este crate no hay semántica rel/abs, LEDs, timer de repeat ni
-  capa evdev de ioctls.
+- El driver DRM real, el registro de `card0`/`renderD128`, el ioctl dispatch,
+  la VMA de dispositivo y el mapping de framebuffer viven en `kernel/src/drm/`;
+  `MockDrm` es el contrato probado en host de este crate.
+- El driver virtio-gpu 2D vive en `kernel-drivers::virtio_gpu` y
+  `kernel/src/drm/virtio.rs`; en este crate el flip del mock es síncrono, sin
+  eventos ni vsync (`WAIT_VBLANK` no espera).
+- El glue de `kernel/src/drm/` implementa atomic/planos/propiedades, eventos
+  vblank, PRIME/dma-buf, GEM FLINK/OPEN/CLOSE y `renderD128`; GBM, EGL, Mesa,
+  cursor, flip asíncrono, modifiers con tiling, syncobj operativo y leases
+  operativas siguen fuera.
+- El protocolo virtio-input está en `kernel-drivers::virtio_input` y la capa
+  evdev real (`/dev/input/event0`, `read`/`poll`/`EVIOC*`, grab/reloj) más su
+  backend virtio-input/xHCI/PS-2 viven en `kernel/src/input/`. En este crate no
+  hay semántica rel/abs, LEDs, timer de repeat ni capa evdev de ioctls; libinput
+  queda fuera.
 - Sin Wayland/wlroots ni protocolo propio.
 - Sin Mesa llvmpipe/EGL.
 - Compositor sin alpha, blend, blur, sombras, shaders, escalado ni rotación;
@@ -74,14 +79,10 @@ de píxeles pertenecen a `kernel-tests`/`xtask`.
 
 Próximos pasos:
 
-1. Glue de consola GOP en `kernel-boot`/`kernel` con `FbSurface` + `TextGrid`.
-2. Entrada de teclado hacia la consola y cursor visible: adaptar
-   `virtio_input::EventSink` a una `EventQueue` con `set_who`/`set_now`, y
-   exponer `/dev/input/event0` con `read` de 24 B, `poll`, `EVIOCGNAME(256)` y
-   `EVIOCGBIT(EV_KEY, 96)`.
-3. Damage de texto para redibujar solo celdas/filas cambiadas.
-4. Glue de `card0`: char device, dispatch ioctl, `copy_from_user`/`to_user`,
-   VMA para `MAP_DUMB` y permisos root.
-5. virtio-gpu 2D, DMA con liberación y backend de presentación real.
-6. Eventos de page flip y vsync cuando el compositor los necesite.
-7. Wayland/wlroots o protocolo propio mínimo; Mesa llvmpipe/EGL.
+1. Ampliar la consola GOP (`fbcon` en `kernel`) con colores/SGR y escalado.
+2. Damage de texto para redibujar solo celdas/filas cambiadas y benchmark del
+   compositor.
+3. Completar el backend DRM de `kernel/src/drm/` (cursor, flip asíncrono,
+   modifiers con tiling, syncobj operativo y leases) y ampliar virtio-gpu más
+   allá de 2D.
+4. Wayland/wlroots o protocolo propio mínimo; Mesa llvmpipe/EGL en userland.

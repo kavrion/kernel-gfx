@@ -50,45 +50,56 @@ sencillos tipo `kmscube`/`modedb` (`modetest`) en su primera configuración:
 6. `drmModePageFlip` síncrono (sin `DRM_MODE_PAGE_FLIP_EVENT`).
 7. `drmModeRmFB` y `drmModeDestroyDumbBuffer` al cerrar.
 
-Lo que **no** se habilita:
+Lo que **no** cubre este crate (parte del glue de `kernel` ya lo implementa):
 
-- GBM, EGL, Mesa, render node (`renderD128`) y PRIME/dma-buf.
-- Atomic/KMS planes, cursor plane, propiedades, leases operativas y syncobj.
-- Page-flip asíncrono o con evento; un cliente que espere el evento de flip debe
-  caer a `SETCRTC` o desactivar esa ruta.
-- `GEM_CLOSE`/`GEM_FLINK`/`GEM_OPEN` y `SET_CLIENT_CAP`; se declaran para
-  libdrm pero responden `ENOTTY`.
+- GBM, EGL y Mesa; el render node (`renderD128`) y PRIME/dma-buf con fds reales
+  los implementa el glue de `kernel/src/drm/` (`DRM_CAP_PRIME=IMPORT|EXPORT`).
+- Cursor, page-flip asíncrono, modifiers con tiling, leases operativas y
+  syncobj operativo; la uAPI declara el vocabulario de sincronización pero el
+  backend de `kernel` aún no lo hace operativo.
+- En el mock, `PAGE_FLIP` es síncrono y sin evento; el glue de `kernel`
+  implementa `PAGE_FLIP` con eventos `drm_event_vblank` y `CRTC_GET_SEQUENCE`.
 - Modos entrelazados, YUV, formatos exóticos o múltiples planos.
+- `GEM_CLOSE`/`GEM_FLINK`/`GEM_OPEN`, PRIME, planos/propiedades y `MODE_ATOMIC`
+  tienen números/structs en este crate y están implementados en
+  `kernel/src/drm/`; el mock de host sigue siendo el contrato mínimo de dumb
+  scanout.
 
-Por tanto, `kmscube` puede usar su asignación de dumb buffers, `drmModeAddFB` y
-su modeset inicial; su bucle de page flip con evento no está cubierto. La
-presentación síncrona es el contrato del compositor propio de F4.
+Por tanto, el camino libdrm de `kmscube`/`modedb` para dumb buffers,
+`AddFB`/`AddFB2`, `SetCrtc` y flip está cubierto por el glue de `kernel`; su
+bucle de page flip con evento usa los eventos vblank del kernel.
 
-## Integración prevista con `/dev/dri/card0`
+## Integración actual con `/dev/dri/card0` y `renderD128`
 
-El crate es puro; el glue vive en `kernel`/`kernel-drivers` y debe:
+El crate es puro; el glue implementado vive en `kernel/src/drm/` y el driver
+virtio-gpu 2D en `kernel-drivers::virtio_gpu` + `kernel/src/drm/virtio.rs`
+(`kernel/src/virtio_gpu.rs`):
 
-1. Registrar un dispositivo char `226:0` (`/dev/dri/card0`) accesible solo a
-   root. No se crea `renderD128`.
-2. Despachar ioctls comprobando `drm::is_supported(request)`; un request
+1. Registra `226:0` (`/dev/dri/card0`, master solo root) y el render node
+   `renderD128` (no master, operaciones GEM/dumb sin KMS) con permisos en
+   `kernel/src/drm/`. El backend es memoria/virtio-gpu y mantiene fallback
+   simpledrm GOP cuando no hay virtio-gpu.
+2. Despacha ioctls en `kernel/src/drm/ioctl.rs` comprobando
+   `drm::is_supported(request)` y los números de este crate; un request
    desconocido o no soportado se responde con `DrmError::NotSupported`
    (`ENOTTY`).
-3. Hacer `copy_from_user` del struct `repr(C)` completo, validar tamaños y
-   punteros, convertirlo a los tipos de alto nivel y llamar al `DrmDevice`
-   (inicialmente `MockDrm`, luego virtio-gpu).
-4. Copiar las salidas con `copy_to_user`; para `GETRESOURCES`/`GETCONNECTOR`
-   implementar el patrón de dos llamadas: primero counts con arrays nulos,
-   después arrays del usuario con capacidad y counts reales.
-5. Implementar `MAP_DUMB` como búsqueda del handle y creación de una VMA
+3. Hace `copy_from_user` del struct `repr(C)` completo, valida tamaños y
+   punteros, lo convierte a los tipos de alto nivel y llama al `DrmDevice`
+   (backend de memoria o virtio-gpu).
+4. Copia las salidas con `copy_to_user`; `GETRESOURCES`/`GETCONNECTOR` usan el
+   patrón de dos llamadas: primero counts con arrays nulos, después arrays del
+   usuario con capacidad y counts reales.
+5. Implementa `MAP_DUMB` como búsqueda del handle y creación de una VMA
    `MAP_SHARED`, RW y NX sobre el buffer DMA del kernel, nunca sobre páginas de
    usuario arbitrarias. En x86/QEMU la coherencia es de hardware;
    `sync_for_device`/`sync_for_cpu` quedan como no-op y punto de extensión.
-6. Actualizar el scanout en `SETCRTC`/`PAGE_FLIP` y presentar de forma
-   síncrona. No hay eventos DRM ni cola de flips pendientes.
-7. Aplicar la comprobación de root/CAP_SYS_ADMIN para `SET_MASTER` antes de
-   llamar al dispositivo; el mock solo mantiene el flag.
-8. Mantener el fallback: si no hay virtio-gpu o el probe falla, no se crea
-   `card0` y la consola GOP sigue siendo la salida de arranque.
+6. Actualiza el scanout en `SETCRTC`/`PAGE_FLIP`, emite eventos vblank
+   (`drm_event_vblank`) y expone `CRTC_GET_SEQUENCE`; el flip del mock sigue
+   siendo síncrono.
+7. Aplica la comprobación de root/`CAP_SYS_ADMIN` para `SET_MASTER` antes de
+   llamar al dispositivo y separa permisos de card0 y renderD128.
+8. Mantiene el fallback: si no hay virtio-gpu ni GOP disponible, no se publica
+   `card0` y la consola de arranque sigue siendo la salida.
 
 ## Extensiones de escritorio (2026-12-19)
 

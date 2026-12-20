@@ -51,7 +51,8 @@ Placeholders o pendiente en este crate (el glue real vive en `kernel`):
   `FbSurface`; falta ampliar colores/SGR y escalado en este crate;
 - driver DRM real (`card0`/`renderD128`), ioctl dispatch, copias de usuario y
   VMA: implementados en `kernel/src/drm/` sobre estos números/structs;
-- driver virtio-gpu 2D y presentación real: en `kernel/src/virtio_gpu.rs` y
+- driver virtio-gpu 2D y presentación real: en
+  `kernel-drivers::virtio_gpu`, `kernel/src/virtio_gpu.rs` y
   `kernel/src/drm/virtio.rs`;
 - eventos de page flip/vblank: el glue de `kernel` ya usa `DrmEventVblank`;
 - backend real de entrada (virtio-input/USB HID): el glue y los ioctls viven en

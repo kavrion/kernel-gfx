@@ -86,10 +86,10 @@ El README raíz es un índice breve. El contenido que alojaba está en:
 | Acumular damage entre frames | [`tecnica/04-compositor-damage.md#5-damage-tracking`](tecnica/04-compositor-damage.md#5-damage-tracking) §5 | `../src/damage.rs` (`DamageTracker`, `DamageList`) | `damage::tests` |
 | Implementar ioctls DRM/KMS | [`tecnica/02-drm-kms-uapi.md#62-contrato-ioctl-x86_64`](tecnica/02-drm-kms-uapi.md#62-contrato-ioctl-x86_64) §6.2-§6.3 | `../src/drm/ioctl.rs`, `../src/drm/uapi.rs`, `../src/drm.rs` (`DrmDevice`) | `drm::ioctl::tests`, `drm::uapi::tests` |
 | Probar un dumb scanout | [`tecnica/02-drm-kms-uapi.md#64-mockdrm`](tecnica/02-drm-kms-uapi.md#64-mockdrm) §6.4 | `../src/drm/mock.rs` y `../src/drm/mock/device.rs` (`MockDrm`) | `drm::mock::tests` |
-| Integrar `/dev/dri/card0` | [`tecnica/02-drm-kms-uapi.md`](tecnica/02-drm-kms-uapi.md) §6.5 | El dispatch, la VMA y los permisos van en `kernel`/`kernel-drivers` | Pendiente de glue; sin e2e en este repo |
-| Añadir virtio-gpu | `estructura.md` «Un driver» | Contrato en `../src/drm.rs`; el driver vive en `kernel-drivers`/`kernel` | Sin implementación ni smoke actual |
-| Presentar un frame (page flip o copia) | [`tecnica/01-modelo-framebuffer.md`](tecnica/01-modelo-framebuffer.md) §3 y [`tecnica/02-drm-kms-uapi.md`](tecnica/02-drm-kms-uapi.md) §6.3 | `DrmDevice::page_flip` síncrono en el mock; backend real fuera | `drm::mock::tests`; sin flip real ni eventos |
-| Añadir un backend de entrada | [`tecnica/03-input-evdev.md`](tecnica/03-input-evdev.md) §7 | `../src/input.rs` (`InputEvent`, `EventQueue`, `ascii`, `key_action`); protocolo en `kernel-drivers::virtio_input`; glue fuera | `input::tests` y `tests/input_queue.rs`; sin backend real ni ioctls |
+| Integrar `/dev/dri/card0` | [`tecnica/02-drm-kms-uapi.md`](tecnica/02-drm-kms-uapi.md) §6.5 | Implementado en `kernel/src/drm/`: registro de `card0`/`renderD128`, dispatch, VMA y permisos sobre la uAPI de este crate | Tests de `kernel` y smokes DRM; este crate solo aporta números/structs |
+| Añadir virtio-gpu | `estructura.md` «Un driver» | Contrato en `../src/drm.rs`; driver virtio-gpu 2D en `kernel-drivers::virtio_gpu` y `kernel/src/drm/virtio.rs`/`kernel/src/virtio_gpu.rs` | Implementado en `kernel-drivers`/`kernel`; sin smoke en este repo |
+| Presentar un frame (page flip o copia) | [`tecnica/01-modelo-framebuffer.md`](tecnica/01-modelo-framebuffer.md) §3 y [`tecnica/02-drm-kms-uapi.md`](tecnica/02-drm-kms-uapi.md) §6.3 | `DrmDevice::page_flip` síncrono en el mock; en `kernel` hay `PAGE_FLIP` con eventos `drm_event_vblank` | `drm::mock::tests`; eventos reales en `kernel` |
+| Añadir un backend de entrada | [`tecnica/03-input-evdev.md`](tecnica/03-input-evdev.md) §7 | `../src/input.rs` (`InputEvent`, `EventQueue`, `ascii`, `key_action`); protocolo en `kernel-drivers::virtio_input`; backend evdev real e ioctls en `kernel/src/input/` | `input::tests` y `tests/input_queue.rs`; e2e en `kernel` |
 | Usar z-order, foco o mover/redimensionar | [`tecnica/04-compositor-damage.md`](tecnica/04-compositor-damage.md) §8.1-§8.3 | `../src/compositor/mod.rs` (`Compositor`, `Window`) | `compositor::tests`; `tests/compositor.rs` |
 | Escribir un terminal, editor o panel | [`tecnica/04-compositor-damage.md`](tecnica/04-compositor-damage.md) §8.4 | `../src/compositor/terminal.rs`, `editor.rs`, `monitor.rs` | Tests unitarios de cada widget e integración |
 | Redibujar solo el damage | [`tecnica/04-compositor-damage.md`](tecnica/04-compositor-damage.md) §5 y §8.2; [`tecnica/06-rendimiento-tests-limites.md`](tecnica/06-rendimiento-tests-limites.md) §10 | `../src/compositor/mod.rs` (`Compositor::render`, `copy_screen_to`) | `compositor::tests::damage_*`; `tests/compositor.rs` |
@@ -203,15 +203,20 @@ Integración con `kernel`:
 - `kernel` reexporta el crate como `kernel::gfx`.
 - El framebuffer real de arranque (GOP) y su mapping viven en `kernel-boot`/
   `kernel`; `kernel-gfx` solo describe geometría y píxeles.
-- La futura consola GOP crea `FbSurface::new(&fb, mapped_buffer)` y un
-  `TextGrid` en un `static`, alimenta bytes desde el teclado y llama a
-  `render`/`scroll_up`.
-- No hay driver DRM, char device `card0`, VMA de dispositivo, ioctl dispatch,
-  virtio-gpu ni backend de presentación en este repo. El mock define el
-  contrato; el glue y los drivers viven en `kernel`/`kernel-drivers` (allí
-  `card0`/`renderD128` usan estos números y structs).
-- `MAP_DUMB` devuelve un offset que la capa VMA traduce a `MAP_SHARED` RW/NX
-  sobre el buffer DMA del kernel; no se aceptan páginas de usuario.
+- La consola GOP (`fbcon`) en `kernel` usa `FbSurface::new(&fb, mapped_buffer)`
+  y `TextGrid`, alimenta bytes desde el teclado y llama a `render`/`scroll_up`.
+- Este crate no contiene driver DRM, char device, VMA, ioctl dispatch ni
+  virtio-gpu: el mock define el contrato y el glue real vive en
+  `kernel/src/drm/` (dispatch, VMA, permisos y registro de `/dev/dri/card0` y
+  `/dev/dri/renderD128`), con el driver virtio-gpu 2D en
+  `kernel-drivers::virtio_gpu` y `kernel/src/drm/virtio.rs`/
+  `kernel/src/virtio_gpu.rs`.
+- La capa evdev real (`read` 24 B, `poll`, `EVIOC*`, grab y reloj) y su backend
+  virtio-input/xHCI/PS-2 viven en `kernel/src/input/` sobre
+  `kernel-drivers::virtio_input` y `kernel-drivers::i8042`.
+- `MAP_DUMB` devuelve un offset que la capa VMA de `kernel/src/drm/` traduce a
+  `MAP_SHARED` RW/NX sobre el buffer DMA del kernel; no se aceptan páginas de
+  usuario.
 - `lib.rs` declara `#![forbid(unsafe_code)]`; no hay excepciones.
 
 Reglas de dependencia:
@@ -271,20 +276,24 @@ integración).
 
 Límites actuales:
 
-- Sin driver DRM real ni glue de `card0`: no hay registro char, ioctl
-  dispatch, `copy_from_user`/`to_user`, VMA ni mapping de framebuffer. El
-  vocabulario y `MockDrm` están en este crate.
-- Sin virtio-gpu ni backend de presentación real. El page flip del mock es
-  síncrono, sin eventos ni vsync; `WAIT_VBLANK` no duerme.
+- Este crate no incluye driver DRM real, registro char, ioctl dispatch,
+  `copy_from_user`/`to_user`, VMA ni mapping de framebuffer: viven en
+  `kernel/src/drm/`, que registra `card0` y `renderD128` y usa los números y
+  structs de este crate. `MockDrm` es el contrato probado en host.
+- El driver virtio-gpu 2D y la presentación real viven en
+  `kernel-drivers::virtio_gpu` y `kernel/src/drm/virtio.rs`/
+  `kernel/src/virtio_gpu.rs`; en este crate el flip del mock es síncrono, sin
+  eventos ni vsync y `WAIT_VBLANK` no duerme.
 - Sin GBM, EGL ni drivers reales en este crate; el soporte de atomic/planos/
-  propiedades y eventos vblank se modela en la uAPI/mock y lo implementa el
-  glue de `kernel` (cursor, flip asíncrono, modifiers, PRIME/dma-buf, syncobj y
-  leases siguen fuera).
-- Sin backend real de entrada en este crate: el protocolo ya está en
-  `kernel-drivers::virtio_input` y el char device `/dev/input/event0`
-  (`read` 24 B, `poll`, `EVIOC*`, grab/reloj) vive en `kernel/src/input/`. Sin
-  rel/abs, LEDs, timer de repeat ni ioctls evdev en este crate; libinput no está
-  soportado.
+  propiedades, eventos vblank, PRIME/dma-buf, GEM FLINK/OPEN/CLOSE y
+  `renderD128` lo implementa el glue de `kernel/src/drm/`. Cursor, flip
+  asíncrono, modifiers con tiling, syncobj operativo y leases operativas siguen
+  fuera.
+- El backend real de entrada vive en `kernel/src/input/` sobre
+  `kernel-drivers::virtio_input`, xHCI y el fallback PS/2 (`kernel/src/input/`):
+  expone `/dev/input/event0` con `read` 24 B, `poll`, `EVIOC*`, grab y reloj.
+  Este crate no incluye rel/abs, LEDs, timer de repeat ni ioctls evdev; libinput
+  no está soportado.
 - Sin Wayland/wlroots ni protocolo propio de ventanas.
 - Sin Mesa llvmpipe/EGL ni render acelerado.
 - `Compositor::render` ya recorta por damage; no hay benchmark del compositor.
@@ -306,16 +315,12 @@ Límites actuales:
 
 Deuda y próximos pasos (F4):
 
-1. Glue de consola GOP en `kernel-boot`/`kernel` (framebuffer mapeado,
-   `TextGrid` estático, teclado y presentación).
-2. Glue de `card0`: char device, dispatch `DRM_IOCTL_*`, `copy_from_user`,
-   VMA de `MAP_DUMB` y permisos root.
-3. Presentación del compositor en userland: dumb buffer, `copy_screen_to` con
-   `pitch / 4`, `ADDFB2`, `SETCRTC` y `PAGE_FLIP` síncrono.
-4. Damage de texto/celdas y benchmark del compositor.
-5. virtio-gpu 2D, DMA con liberación y backend de presentación real.
-6. Eventos de page flip y vsync cuando el compositor los necesite.
-7. Wayland/wlroots o protocolo propio mínimo; Mesa llvmpipe/EGL.
+1. Ampliar la consola GOP (`fbcon` en `kernel`) con colores/SGR y escalado.
+2. Damage de texto/celdas y benchmark del compositor.
+3. Completar el backend DRM de `kernel/src/drm/`: cursor, flip asíncrono,
+   modifiers con tiling, syncobj operativo y leases; ampliar virtio-gpu más
+   allá de 2D.
+4. Wayland/wlroots o protocolo propio mínimo en userland; Mesa llvmpipe/EGL.
 
 F3 (9p/virtio-fs, nodos de bloque, virtio-net, ext4 RW, xpm) no toca este
 crate; el trabajo gráfico pertenece a F4.

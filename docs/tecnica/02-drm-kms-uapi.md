@@ -114,17 +114,19 @@ Errores: `DrmError` es `repr(i32)` y expone `errno()`: `ENOENT`, `ENOMEM`,
 
 ## 6.5 Integración con `/dev/dri/card0`
 
-El glue pendiente en `kernel`/`kernel-drivers` debe registrar `226:0` solo para
-root, validar `is_supported(request)`, copiar el struct completo, llamar al
-`DrmDevice`, copiar la respuesta y devolver `errno`. `GETRESOURCES` y
-`GETCONNECTOR` usan el patrón de dos llamadas. `MAP_DUMB` devuelve un offset que
-la capa VMA traduce a una `MAP_SHARED` RW y NX sobre el buffer DMA del kernel;
-en x86/QEMU la coherencia es de hardware y los hooks de sync son no-op.
-Con ese glue queda cubierto el camino libdrm de `kmscube`/`modedb` para dumb
-buffers, `AddFB`/`AddFB2`, `SetCrtc` y flip síncrono. El glue real de `kernel`
-(`src/drm/`) implementa además `renderD128` no master, GEM FLINK/OPEN/CLOSE,
+El glue implementado en `kernel/src/drm/` registra `226:0`
+(`/dev/dri/card0`, master solo root) y `renderD128` (no master), valida
+`is_supported(request)`, copia el struct completo, llama al `DrmDevice`, copia
+la respuesta y devuelve `errno`. `GETRESOURCES` y `GETCONNECTOR` usan el patrón
+de dos llamadas. `MAP_DUMB` devuelve un offset que la capa VMA de
+`kernel/src/drm/` traduce a una `MAP_SHARED` RW y NX sobre el buffer DMA del
+kernel; en x86/QEMU la coherencia es de hardware y los hooks de sync son no-op.
+El glue cubre el camino libdrm de `kmscube`/`modedb` para dumb buffers,
+`AddFB`/`AddFB2`, `SetCrtc` y flip, e implementa GEM FLINK/OPEN/CLOSE,
 PRIME/dma-buf con fds reales (`DRM_CAP_PRIME=IMPORT|EXPORT`), propiedades/blobs,
 plano primario, `MODE_ATOMIC` con validación coherente, `MODE_CLOSEFB`,
 `CRTC_GET_SEQUENCE`, `LIST_LESSEES` vacío y `PAGE_FLIP` con eventos
-`drm_event_vblank`. Este crate no implementa GBM/EGL ni sincronización GPU;
-cursor, flip asíncrono, modifiers, syncobj y leases operativas siguen fuera.
+`drm_event_vblank`. El driver virtio-gpu 2D vive en
+`kernel-drivers::virtio_gpu` y `kernel/src/drm/virtio.rs`. Este crate no
+implementa GBM/EGL ni sincronización GPU; cursor, flip asíncrono, modifiers con
+tiling, syncobj operativo y leases operativas siguen fuera.

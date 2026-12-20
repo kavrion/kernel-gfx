@@ -3,7 +3,7 @@
 Detalle canónico: [`tecnica/01-modelo-framebuffer.md`](tecnica/01-modelo-framebuffer.md) §1-§2.
 
 Gráficos de kernel: framebuffer GOP, uAPI DRM/KMS mínima, entrada evdev,
-compositor software y renderizador de texto puro para la futura consola de
+compositor software y renderizador de texto puro para la consola de
 framebuffer. Sin aceleración real en v1 y sin acceso a hardware: opera sobre
 descriptores y buffers del llamador.
 
@@ -11,7 +11,7 @@ descriptores y buffers del llamador.
 
 Proveer la ruta de píxeles y eventos sin depender de un compositor externo:
 geometría de framebuffer, rectángulos, damage tracking, vocabulario DRM/KMS con
-un dispositivo mock probable en host, eventos de entrada, composición software
+un dispositivo mock de host, eventos de entrada, composición software
 y texto (fuente 8x16, grid con subconjunto ANSI y blitting sobre framebuffer).
 
 El crate es `no_std` (con `alloc` fuera de tests cuando lo necesita el
