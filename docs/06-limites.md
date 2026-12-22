@@ -51,3 +51,16 @@ Límites DRM actuales:
   modelan.
 - Sin eventos de page flip ni vsync real en el mock; `WAIT_VBLANK` no espera. El
   glue de `kernel` implementa la cola `drm_event_vblank` y `read`/`poll`.
+
+## Extensiones de escritorio (2026-12-19)
+
+- La uAPI declara syncobj binario/timeline; en el kernel los puntos se
+  mantienen síncronamente y no hay fences asíncronas. `HANDLE_TO_FD`/
+  `FD_TO_HANDLE` y `SYNCOBJ_EVENTFD` están reconocidos pero devuelven
+  `EOPNOTSUPP` (falta un objeto sync_file en la tabla de descriptores).
+- El plano cursor, `IN_FORMATS` (modificador LINEAR), `EDID`, `GAMMA_LUT` y
+  `DEGAMMA_LUT` se anuncian en la uAPI; la aplicación de la LUT al scanout
+  queda para drivers con hardware real.
+- `DumbLimits::KAVRION` admite hasta 256 MiB por dispositivo; la asignación
+  física sigue siendo contigua, por lo que un buffer individual muy grande
+  puede fallar si el asignador no encuentra un tramo contiguo.

@@ -52,7 +52,8 @@ sin repetir aquí la tabla) de `GET_UNIQUE`/`SET_UNIQUE` (alias `DROP_UNIQUE`),
 `MODE_DIRTYFB`, `MODE_GETPLANERESOURCES`/`MODE_GETPLANE`/`MODE_SETPLANE`,
 `MODE_GETPROPERTY`/`MODE_GETPROPBLOB`/`MODE_CREATEPROPBLOB`/
 `MODE_DESTROYPROPBLOB`, `MODE_OBJ_GETPROPERTIES`/`MODE_OBJ_SETPROPERTY`,
-`MODE_SETPROPERTY`, `MODE_ATOMIC` y los no soportados `SYNCOBJ_CREATE` y
+`MODE_SETPROPERTY`, `MODE_ATOMIC`, `CRTC_GET_SEQUENCE`,
+`CRTC_QUEUE_SEQUENCE`, `MODE_CLOSEFB` y los no soportados `SYNCOBJ_CREATE` y
 leases; `SUPPORTED_IOCTLS` lista los que el contrato declara implementados.
 
 `DrmModeModeInfo` mide 68 bytes y `DrmModeCrtcPageFlip` incluye el `reserved`
@@ -76,10 +77,16 @@ además de contra el número conocido de las cabeceras Linux.
   legacy sigue usando XRGB8888 y acepta `bpp = 32` y `depth = 24` o `32`;
   `ADDFB2` acepta ambos formatos.
 - `ADDFB2` exige un solo plano, sin offsets, sin modificadores, `fb_id = 0` y
-  pitch/dimensiones iguales al dumb buffer.
+  pitch/dimensiones iguales al dumb buffer. La uAPI compartida define
+  `DRM_MODE_FB_INTERLACED` (0x1) y `DRM_MODE_FB_MODIFIERS` (0x2); el mock de
+  kernel-gfx rechaza cualquier `flags != 0`, mientras el backend real de
+  `kernel` acepta `DRM_MODE_FB_MODIFIERS` con `modifier = LINEAR (0)` e ignora
+  `modifier[]` cuando el flag no está.
 - `GET_CAP`: `DRM_CAP_DUMB_BUFFER = 1`, `DRM_CAP_DUMB_PREFERRED_DEPTH = 24`;
-  `DRM_CAP_PRIME = 0` (dma-buf no soportado), al igual que async flip, cursor,
-  ADDFB2 modifiers, syncobj y leases. Una capability desconocida da `EINVAL`.
+  el mock declara `DRM_CAP_PRIME = 0` (el backend real de `kernel` anuncia
+  `DRM_PRIME_CAP_IMPORT | DRM_PRIME_CAP_EXPORT`), al igual que async flip,
+  cursor, ADDFB2 modifiers, syncobj y leases. Una capability desconocida da
+  `EINVAL`.
 - `SETCRTC` exige CRTC/connector/fb válidos, modo del connector, `x = y = 0` y
   fb del tamaño del modo. `fb_id = 0` desactiva el CRTC.
 - `RMFB` falla con `EBUSY` si el fb está en scanout; `DESTROY_DUMB` falla con
@@ -107,16 +114,19 @@ Errores: `DrmError` es `repr(i32)` y expone `errno()`: `ENOENT`, `ENOMEM`,
 
 ## 6.5 Integración con `/dev/dri/card0`
 
-El glue pendiente en `kernel`/`kernel-drivers` debe registrar `226:0` solo para
-root, validar `is_supported(request)`, copiar el struct completo, llamar al
-`DrmDevice`, copiar la respuesta y devolver `errno`. `GETRESOURCES` y
-`GETCONNECTOR` usan el patrón de dos llamadas. `MAP_DUMB` devuelve un offset que
-la capa VMA traduce a una `MAP_SHARED` RW y NX sobre el buffer DMA del kernel;
-en x86/QEMU la coherencia es de hardware y los hooks de sync son no-op.
-Con ese glue queda cubierto el camino libdrm de `kmscube`/`modedb` para dumb
-buffers, `AddFB`/`AddFB2`, `SetCrtc` y flip síncrono. El glue real de `kernel`
-(`src/drm/`) implementa además `renderD128` no master, GEM FLINK/OPEN/CLOSE,
-propiedades/blobs, plano primario, `MODE_ATOMIC` con validación coherente y
-`PAGE_FLIP` con eventos `drm_event_vblank`; PRIME responde `EOPNOTSUPP` y
-`DRM_CAP_PRIME=0`. Este crate no implementa GBM/EGL ni sincronización GPU;
-cursor, flip asíncrono, modifiers y syncobj siguen fuera.
+El glue implementado en `kernel/src/drm/` registra `226:0`
+(`/dev/dri/card0`, master solo root) y `renderD128` (no master), valida
+`is_supported(request)`, copia el struct completo, llama al `DrmDevice`, copia
+la respuesta y devuelve `errno`. `GETRESOURCES` y `GETCONNECTOR` usan el patrón
+de dos llamadas. `MAP_DUMB` devuelve un offset que la capa VMA de
+`kernel/src/drm/` traduce a una `MAP_SHARED` RW y NX sobre el buffer DMA del
+kernel; en x86/QEMU la coherencia es de hardware y los hooks de sync son no-op.
+El glue cubre el camino libdrm de `kmscube`/`modedb` para dumb buffers,
+`AddFB`/`AddFB2`, `SetCrtc` y flip, e implementa GEM FLINK/OPEN/CLOSE,
+PRIME/dma-buf con fds reales (`DRM_CAP_PRIME=IMPORT|EXPORT`), propiedades/blobs,
+plano primario, `MODE_ATOMIC` con validación coherente, `MODE_CLOSEFB`,
+`CRTC_GET_SEQUENCE`, `LIST_LESSEES` vacío y `PAGE_FLIP` con eventos
+`drm_event_vblank`. El driver virtio-gpu 2D vive en
+`kernel-drivers::virtio_gpu` y `kernel/src/drm/virtio.rs`. Este crate no
+implementa GBM/EGL ni sincronización GPU; cursor, flip asíncrono, modifiers con
+tiling, syncobj operativo y leases operativas siguen fuera.

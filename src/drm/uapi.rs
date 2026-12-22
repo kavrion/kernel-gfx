@@ -15,8 +15,10 @@ pub const DRM_DISPLAY_MODE_LEN: usize = 32;
 /// `DRM_FORMAT_XRGB8888`: 32 bpp, little-endian X:R:G:B. The only supported FB format.
 pub const DRM_FORMAT_XRGB8888: u32 = 0x3432_5258;
 
-/// `DRM_FORMAT_ARGB8888`, declared for rejection diagnostics.
+/// `DRM_FORMAT_ARGB8888`, accepted for cursor and alpha-capable scanout.
 pub const DRM_FORMAT_ARGB8888: u32 = 0x3432_5241;
+/// `DRM_FORMAT_MOD_LINEAR`: implicit linear layout modifier.
+pub const DRM_FORMAT_MOD_LINEAR: u64 = 0;
 
 /// `DRM_CAP_DUMB_BUFFER`: the device supports `CREATE_DUMB`/`MAP_DUMB`.
 pub const DRM_CAP_DUMB_BUFFER: u64 = 0x1;
@@ -56,6 +58,14 @@ pub const DRM_MODE_DISCONNECTED: u32 = 2;
 /// `DRM_MODE_UNKNOWNCONNECTION`.
 pub const DRM_MODE_UNKNOWNCONNECTION: u32 = 3;
 
+/// `DRM_MODE_CONNECTOR_Unknown` (simple-framebuffer/GOP fallback).
+pub const DRM_MODE_CONNECTOR_UNKNOWN: u32 = 0;
+/// `DRM_MODE_CONNECTOR_DisplayPort`.
+pub const DRM_MODE_CONNECTOR_DISPLAYPORT: u32 = 10;
+/// `DRM_MODE_CONNECTOR_HDMIA`.
+pub const DRM_MODE_CONNECTOR_HDMIA: u32 = 11;
+/// `DRM_MODE_CONNECTOR_eDP`.
+pub const DRM_MODE_CONNECTOR_EDP: u32 = 14;
 /// `DRM_MODE_CONNECTOR_VIRTUAL`.
 pub const DRM_MODE_CONNECTOR_VIRTUAL: u32 = 15;
 /// `DRM_MODE_ENCODER_VIRTUAL`.

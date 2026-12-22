@@ -461,6 +461,7 @@ fn unsupported_ioctls_are_not_advertised() {
     assert!(is_supported(DRM_IOCTL_SET_CLIENT_CAP));
     assert!(!is_supported(DRM_IOCTL_MODE_CREATE_LEASE));
     assert!(!is_supported(DRM_IOCTL_PRIME_HANDLE_TO_FD));
-    assert!(!is_supported(DRM_IOCTL_SYNCOBJ_CREATE));
+    assert!(is_supported(DRM_IOCTL_SYNCOBJ_CREATE));
+    assert!(!is_supported(DRM_IOCTL_SYNCOBJ_HANDLE_TO_FD));
     assert_eq!(DrmError::NotSupported.errno(), 25);
 }

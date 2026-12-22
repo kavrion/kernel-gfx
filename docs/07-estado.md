@@ -29,7 +29,7 @@ Implementado:
   `uapi/extended.rs` (GEM/PRIME, client caps/name, planos, propiedades/blobs,
   `MODE_ATOMIC`, eventos); `DrmDevice` y `MockDrm` con pitch a 64, tablas de
   handles/fbs, SETCRTC, flip síncrono, `ADDFB2` XRGB8888/ARGB8888,
-  `DRM_CAP_PRIME=0` y errores tipados;
+  `DRM_CAP_PRIME=EXPORT|IMPORT` y errores tipados;
 - `InputEvent`, `EventType`, subconjunto de key codes y `Modifiers`;
 - `EventQueue` acotada (256), `EventRecord` con `who`, `push`/`pop`/`read` por
   lotes, overflow con `SYN_DROPPED` sintético y tracking de Shift/Ctrl/Alt/Caps;
@@ -51,7 +51,8 @@ Placeholders o pendiente en este crate (el glue real vive en `kernel`):
   `FbSurface`; falta ampliar colores/SGR y escalado en este crate;
 - driver DRM real (`card0`/`renderD128`), ioctl dispatch, copias de usuario y
   VMA: implementados en `kernel/src/drm/` sobre estos números/structs;
-- driver virtio-gpu 2D y presentación real: en `kernel/src/virtio_gpu.rs` y
+- driver virtio-gpu 2D y presentación real: en
+  `kernel-drivers::virtio_gpu`, `kernel/src/virtio_gpu.rs` y
   `kernel/src/drm/virtio.rs`;
 - eventos de page flip/vblank: el glue de `kernel` ya usa `DrmEventVblank`;
 - backend real de entrada (virtio-input/USB HID): el glue y los ioctls viven en
@@ -70,3 +71,13 @@ recortadas a cada uno; el backend recibe esa lista y decide qué copiar. El
 `TextGrid::render` redibuja todo el grid; el scroll de banda de `FbSurface` ya
 evita reescribir la pantalla completa. No hay alpha, escalado, cursor de
 puntero ni vsync; el compositor no lee entrada ni presenta.
+
+## Extensiones de escritorio (2026-12-19)
+
+- `drm`: añadidos los números/estructuras de syncobj binario y timeline
+  (`uapi/extended.rs`, `drm/ioctl.rs`), `DrmEventCrtcSequence`,
+  `DRM_FORMAT_MOD_LINEAR`, conectores de hardware comunes y presupuesto dumb
+  de 256 MiB; tests de tamaños/offsets y de codificación `_IOC`.
+- El resto del comportamiento (planes cursor, LUT gamma, EDID, IN_FORMATS,
+  syncobj, DPMS, VT/master, backend GOP) vive en `kernel/src/drm/` y se
+  documenta en `kernel/docs/tecnica/06-virtio/05-gpu.md`.

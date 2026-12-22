@@ -355,8 +355,41 @@ fn property_atomic_and_event_constants_match_linux_headers() {
     assert_eq!(DRM_MODE_ATOMIC_TEST_ONLY, 0x100);
     assert_eq!(DRM_MODE_ATOMIC_NONBLOCK, 0x200);
     assert_eq!(DRM_MODE_ATOMIC_ALLOW_MODESET, 0x400);
+    assert_eq!(DRM_MODE_FB_INTERLACED, 0x1);
+    assert_eq!(DRM_MODE_FB_MODIFIERS, 0x2);
     assert_eq!(DRM_MODE_DPMS_ON, 0);
     assert_eq!(DRM_MODE_DPMS_OFF, 3);
     assert_eq!(DRM_EVENT_FLIP_COMPLETE, 2);
     assert_eq!(DRM_EVENT_VBLANK_BYTES, 32);
+}
+
+#[test]
+fn syncobj_struct_sizes_and_offsets_match_linux_headers() {
+    assert_eq!(size_of::<DrmModeCrtcLut>(), 32);
+    assert_eq!(size_of::<DrmSyncobjCreate>(), 8);
+    assert_eq!(size_of::<DrmSyncobjDestroy>(), 8);
+    assert_eq!(size_of::<DrmSyncobjHandle>(), 24);
+    assert_eq!(offset_of!(DrmSyncobjHandle, fd), 8);
+    assert_eq!(offset_of!(DrmSyncobjHandle, pad), 12);
+    assert_eq!(offset_of!(DrmSyncobjHandle, point), 16);
+    assert_eq!(size_of::<DrmSyncobjTransfer>(), 32);
+    assert_eq!(size_of::<DrmSyncobjWait>(), 40);
+    assert_eq!(offset_of!(DrmSyncobjWait, timeout_nsec), 8);
+    assert_eq!(offset_of!(DrmSyncobjWait, count_handles), 16);
+    assert_eq!(offset_of!(DrmSyncobjWait, flags), 20);
+    assert_eq!(offset_of!(DrmSyncobjWait, first_signaled), 24);
+    assert_eq!(offset_of!(DrmSyncobjWait, deadline_nsec), 32);
+    assert_eq!(size_of::<DrmSyncobjTimelineWait>(), 48);
+    assert_eq!(offset_of!(DrmSyncobjTimelineWait, points), 8);
+    assert_eq!(offset_of!(DrmSyncobjTimelineWait, timeout_nsec), 16);
+    assert_eq!(offset_of!(DrmSyncobjTimelineWait, deadline_nsec), 40);
+    assert_eq!(size_of::<DrmSyncobjArray>(), 16);
+    assert_eq!(size_of::<DrmSyncobjTimelineArray>(), 24);
+    assert_eq!(size_of::<DrmSyncobjEventfd>(), 24);
+    assert_eq!(size_of::<DrmEventCrtcSequence>(), 32);
+    assert_eq!(offset_of!(DrmEventCrtcSequence, time_ns), 16);
+    assert_eq!(offset_of!(DrmEventCrtcSequence, sequence), 24);
+    assert_eq!(DRM_FORMAT_MOD_LINEAR, 0);
+    assert_eq!(DRM_SYNCOBJ_CREATE_SIGNALED, 1);
+    assert_eq!(DRM_SYNCOBJ_WAIT_FLAGS_WAIT_ALL, 1);
 }
